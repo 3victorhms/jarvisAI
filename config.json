@@ -37,7 +37,7 @@
     ],
     "aceitar_so_o_nome": false,
     "tempo_escuta_s": 8,
-    "whisper_modelo": "small"
+    "whisper_modelo": "base"
   },
   "fala": {
     "ativada": true,
@@ -54,7 +54,7 @@
   },
   "cerebro": {
     "url": "http://127.0.0.1:8000",
-    "modelo": "qwen3.5:2b",
+    "modelo": "qwen3.5:4b",
     "api_key": "",
     "tempo_limite_s": 90,
     "comando_servidor": [

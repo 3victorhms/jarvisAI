@@ -5,150 +5,191 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jarvis</title>
 <style>
-  :root { --accent: 56,160,255; --energy: 1; }
+  /* Jarvis: a esfera é o protagonista; o resto fica quieto, como legenda de filme.
+     Tipo: Bahnschrift (DIN do Windows, com largura variável). Sem caixas, sem rótulos em caixa-alta. */
+  :root {
+    --accent: 56,160,255; --energy: 1;
+    --field: #060a12;          /* fundo */
+    --ink: #e4edf7;            /* texto principal */
+    --ink-dim: #7d93ad;        /* texto secundário */
+    --ink-faint: #3f5470;      /* dicas */
+    --line: rgba(var(--accent), .22);
+    --type: "Bahnschrift", "DIN Alternate", "DIN 2014", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: transparent;
-    font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: #e8f1ff; user-select: none; }
-
-  /* ---------- Modo prévia (navegador) ---------- */
-  body.preview { background: radial-gradient(1200px 700px at 30% 20%, #1b2433 0%, #0b0f16 55%, #06080c 100%); }
-  body.preview::before { content: ""; position: absolute; inset: 0;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='1' height='1' fill='%23ffffff08'/%3E%3C/svg%3E"); }
+    font-family: var(--type); color: var(--ink); user-select: none; -webkit-font-smoothing: antialiased; }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid rgba(var(--accent), .9); outline-offset: 3px; }
 
   /* ---------- Pílula (Dynamic Island) ---------- */
-  #pill { position: absolute; top: 12px; left: 50%; transform: translateX(-50%) scale(.6);
-    height: 46px; min-width: 250px; padding: 0 16px 0 8px; border-radius: 23px;
-    background: rgba(4,6,10,.96); display: flex; align-items: center; gap: 10px; cursor: pointer;
-    box-shadow: 0 0 0 1px rgba(var(--accent),.22), 0 6px 24px rgba(0,0,0,.55), 0 0 26px rgba(var(--accent),.18);
+  #pill { position: absolute; top: 10px; left: 50%; transform: translateX(-50%) scale(.7);
+    height: 44px; max-width: 396px; padding: 0 18px 0 6px; border-radius: 22px; border: 0;
+    background: #000; display: flex; align-items: center; gap: 10px; cursor: pointer;
+    box-shadow: 0 8px 28px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.06);
     opacity: 0; pointer-events: none;
-    transition: transform .42s cubic-bezier(.2,1.3,.4,1), opacity .25s, min-width .4s, box-shadow .4s; }
+    transition: transform .45s cubic-bezier(.2,1.3,.4,1), opacity .25s, box-shadow .3s; }
   body.mode-pill #pill { opacity: 1; transform: translateX(-50%) scale(1); pointer-events: auto; }
-  #pill:hover { box-shadow: 0 0 0 1px rgba(var(--accent),.45), 0 6px 24px rgba(0,0,0,.55), 0 0 34px rgba(var(--accent),.3); }
+  #pill:hover { box-shadow: 0 8px 28px rgba(0,0,0,.5), 0 0 0 1px rgba(var(--accent), .35); }
   #pill canvas { width: 32px; height: 32px; flex: none; }
-  #pill .txt { display: flex; flex-direction: column; line-height: 1.1; flex: 1; min-width: 0; }
-  #pill .name { font-size: 13px; font-weight: 600; letter-spacing: .04em; }
-  #pill .sub { font-size: 11px; color: rgba(var(--accent),.95); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
-  #pill .bars { display: flex; gap: 3px; align-items: center; height: 18px; }
-  #pill .bars i { display: block; width: 3px; height: 4px; border-radius: 2px; background: rgb(var(--accent)); transition: height .08s; }
+  #pill .txt { min-width: 0; flex: 1; }
+  #pill .name { display: none; }
+  #pill .sub { display: block; font-size: 14px; font-weight: 400; letter-spacing: .005em; color: var(--ink);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 290px; }
+  #pill .bars { display: flex; gap: 2.5px; align-items: center; height: 18px; flex: none; }
+  #pill .bars i { display: block; width: 2.5px; height: 4px; border-radius: 2px; background: rgb(var(--accent)); transition: height .08s; }
 
   /* ---------- Painel expandido ---------- */
-  #panel { position: absolute; inset: 0; border-radius: 26px; overflow: hidden;
-    background: radial-gradient(120% 90% at 50% 40%, rgba(10,16,26,.97) 0%, rgba(3,5,9,.98) 70%);
-    box-shadow: 0 0 0 1px rgba(var(--accent),.18), 0 20px 60px rgba(0,0,0,.6);
-    opacity: 0; transform: scale(.92) translateY(-14px); pointer-events: none;
+  #panel { position: absolute; inset: 0; border-radius: 28px; overflow: hidden;
+    background: radial-gradient(80% 60% at 50% 38%, #0b1422 0%, var(--field) 70%);
+    box-shadow: 0 0 0 1px rgba(255,255,255,.06), 0 24px 60px rgba(0,0,0,.6);
+    opacity: 0; transform: scale(.94) translateY(-12px); transform-origin: 50% 0; pointer-events: none;
     transition: opacity .3s, transform .45s cubic-bezier(.2,1.2,.4,1); }
-  body.preview #panel { inset: auto; top: 72px; left: 50%; width: min(560px, 94vw); height: min(640px, calc(100vh - 150px));
-    transform: translateX(-50%) scale(.92) translateY(-14px); }
   body.mode-expanded #panel { opacity: 1; transform: none; pointer-events: auto; }
-  body.preview.mode-expanded #panel { transform: translateX(-50%); }
   #orb { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .win-btns { position: absolute; top: 14px; right: 14px; display: flex; gap: 8px; z-index: 3; }
-  .win-btns button { width: 28px; height: 28px; border-radius: 14px; border: 1px solid rgba(var(--accent),.3);
-    background: rgba(var(--accent),.06); color: rgba(var(--accent),1); font-size: 14px; cursor: pointer; line-height: 1; }
-  .win-btns button:hover { background: rgba(var(--accent),.18); }
-  .drag { position: absolute; top: 0; left: 0; right: 90px; height: 44px; z-index: 2; }
-  .period { position: absolute; top: 20px; left: 22px; font-size: 10px; letter-spacing: .3em; text-transform: uppercase;
-    color: rgba(var(--accent),.7); z-index: 3; }
-  #status { position: absolute; left: 0; right: 0; bottom: 92px; text-align: center; font-family: Consolas, "Courier New", monospace;
-    font-size: 12px; letter-spacing: .6em; padding-left: .6em; color: rgb(var(--accent)); text-shadow: 0 0 12px rgba(var(--accent),.8); }
-  #transcript { position: absolute; left: 22px; right: 22px; bottom: 26px; min-height: 48px; border-radius: 24px;
-    border: 1px solid rgba(var(--accent),.45); background: rgba(var(--accent),.05); display: flex; align-items: center; gap: 12px;
-    padding: 10px 18px 10px 10px; box-shadow: 0 0 22px rgba(var(--accent),.12) inset; }
-  #transcript .chip { flex: none; font-size: 10px; letter-spacing: .18em; font-weight: 600; color: rgb(var(--accent));
-    padding: 4px 9px; border-radius: 12px; background: rgba(var(--accent),.12); }
-  #transcript .chip::before { content: "●"; margin-right: 5px; font-size: 8px; vertical-align: 1px; }
-  #transcript .text { font-size: 14.5px; line-height: 1.35; color: #eef5ff; }
-  #transcript { cursor: text; }
-  #tInput { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: #eef5ff; font: inherit; font-size: 15px; }
-  #tInput::placeholder { color: rgba(var(--accent),.6); }
-  #transcript.digitando .text { display: none; }
-  #transcript .text .caret { display: inline-block; width: 7px; height: 15px; margin-left: 2px; vertical-align: -2px;
+  .drag { position: absolute; top: 0; left: 0; right: 96px; height: 48px; z-index: 2; }
+  .period { display: none !important; }
+  .win-btns { position: absolute; top: 12px; right: 12px; display: flex; gap: 2px; z-index: 3; }
+  .win-btns button { width: 32px; height: 32px; border-radius: 16px; border: 0; background: transparent;
+    color: var(--ink-dim); font-size: 18px; line-height: 1; cursor: pointer; transition: background .15s, color .15s; }
+  .win-btns button:hover { background: rgba(255,255,255,.07); color: var(--ink); }
+
+  /* Legenda: o que você disse (pequeno) e a resposta do Jarvis (grande) */
+  #transcript { position: absolute; left: 50%; transform: translateX(-50%); bottom: 92px;
+    width: min(680px, calc(100% - 48px)); text-align: center; display: flex; flex-direction: column; gap: 10px; }
+  #tUser { font-size: 15px; line-height: 1.4; color: var(--ink-dim); min-height: 1.4em;
+    font-stretch: 87.5%; font-variation-settings: "wdth" 87.5; }
+  #tUser:empty { opacity: 0; }
+  #tText { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+    font-size: clamp(19px, 2.6vw, 27px); line-height: 1.3; font-weight: 300; color: var(--ink);
+    letter-spacing: -.005em; text-wrap: balance; min-height: 1.3em; }
+  #tText.dica { color: var(--ink-faint); font-weight: 300; }
+  #who { display: none; }
+  #tText .caret { display: inline-block; width: 2px; height: .95em; margin-left: 3px; vertical-align: -.1em;
     background: rgb(var(--accent)); animation: blink 1s steps(2) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
 
-  /* ---------- Controles da prévia ---------- */
-  /* Prévia: esfera em tela cheia + botão de configurações */
-  body.preview #panel { inset: 0; width: auto; height: auto; top: 0; left: 0; border-radius: 0; box-shadow: none;
-    background: radial-gradient(90% 80% at 50% 45%, #0a111c 0%, #03050a 75%); transform: none; }
-  body.preview.mode-expanded #panel { transform: none; }
+  /* Estado: uma palavra com um ponto que pulsa enquanto ouve ou fala */
+  #status { position: absolute; left: 0; right: 0; bottom: 64px; text-align: center; font-size: 13px;
+    letter-spacing: .02em; color: rgba(var(--accent), .95); display: flex; justify-content: center; align-items: center; gap: 8px; }
+  #status::before { content: ""; width: 6px; height: 6px; border-radius: 3px; background: rgb(var(--accent));
+    box-shadow: 0 0 10px rgb(var(--accent)); opacity: .5; }
+  body[data-status="ouvindo"] #status::before, body[data-status="falando"] #status::before { animation: pulso 1.2s ease-in-out infinite; }
+  body[data-status="processando"] #status::before { animation: pulso .5s ease-in-out infinite; }
+  @keyframes pulso { 50% { opacity: 1; transform: scale(1.5); } }
+
+  /* Campo para escrever: só uma linha fina, sempre ali (serve também sem microfone) */
+  #escrever { position: absolute; left: 50%; transform: translateX(-50%); bottom: 18px;
+    width: min(420px, calc(100% - 48px)); display: flex; align-items: center; gap: 10px;
+    border-bottom: 1px solid rgba(255,255,255,.1); padding: 6px 2px; transition: border-color .2s; }
+  #escrever:focus-within { border-color: rgba(var(--accent), .7); }
+  #tInput { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: var(--ink); font-size: 14px; text-align: center; }
+  #tInput::placeholder { color: var(--ink-faint); }
+  #tInput:focus-visible { outline: 0; }
+
+  @media (prefers-reduced-motion: reduce) {
+    #status::before, #tText .caret { animation: none !important; }
+    #pill, #panel { transition: opacity .2s !important; }
+  }
+
+  /* ---------- Prévia no navegador: esfera em tela cheia ---------- */
+  body.preview { background: radial-gradient(70% 60% at 50% 38%, #0b1422 0%, var(--field) 72%); }
+  body.preview #panel { border-radius: 0; box-shadow: none; background: transparent; transform: none; }
   body.preview .win-btns, body.preview .drag { display: none; }
-  .period { display: none !important; }
   body.preview #orb { cursor: pointer; }
-  body.preview #transcript { left: 50%; right: auto; transform: translateX(-50%); width: min(720px, calc(100vw - 40px)); }
+  body.preview #transcript { bottom: 112px; }
+  body.preview #status { bottom: 80px; }
+  body.preview #escrever { bottom: 26px; }
+
   #cfgBtn { display: none; }
   body.preview #cfgBtn { display: grid; place-items: center; position: absolute; top: 14px; right: 16px; z-index: 12;
-    width: 38px; height: 38px; border-radius: 19px; cursor: pointer; color: rgb(var(--accent));
-    background: rgba(var(--accent),.08); border: 1px solid rgba(var(--accent),.4); transition: transform .3s, background .2s; }
-  body.preview #cfgBtn:hover { background: rgba(var(--accent),.18); }
-  body.cfg-open #cfgBtn { transform: rotate(60deg); }
-  #cfg { position: absolute; top: 62px; right: 16px; z-index: 11; width: min(320px, calc(100vw - 32px)); max-height: calc(100vh - 80px);
-    overflow: auto; background: rgba(8,12,20,.94); border: 1px solid rgba(var(--accent),.25); border-radius: 16px; padding: 14px;
-    backdrop-filter: blur(10px); box-shadow: 0 16px 40px rgba(0,0,0,.5);
-    opacity: 0; transform: translateY(-8px) scale(.98); pointer-events: none; transition: opacity .2s, transform .25s; }
-  body.cfg-open #cfg { opacity: 1; transform: none; pointer-events: auto; }
-  #cfg h3 { font-size: 11px; font-weight: 600; letter-spacing: .12em; color: rgba(var(--accent),.9); margin: 4px 0 8px; }
-  #demo { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
-  #demo button, #demo select { background: #141c29; color: #dbe7ff; border: 1px solid #ffffff1c; border-radius: 9px;
-    padding: 9px 11px; font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
-  #demo button:hover { border-color: rgba(var(--accent),.6); }
-  #demo [hidden] { display: none !important; }
-  #demo label { font-size: 12.5px; color: #9fb0c8; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    width: 40px; height: 40px; border-radius: 20px; cursor: pointer; color: rgb(var(--accent)); border: 0;
+    background: transparent; transition: transform .35s, background .2s; }
+  body.preview #cfgBtn:hover { background: rgba(var(--accent), .12); }
+  body.cfg-open #cfgBtn { transform: rotate(60deg); background: rgba(var(--accent), .12); }
+
+  /* Ajustes: uma folha lateral discreta */
+  #cfg { position: absolute; top: 0; right: 0; bottom: 0; z-index: 11; width: min(320px, 100vw); overflow: auto;
+    background: rgba(7,11,19,.86); backdrop-filter: blur(18px); border-left: 1px solid rgba(255,255,255,.06);
+    padding: 72px 24px 24px; transform: translateX(100%); transition: transform .35s cubic-bezier(.2,.9,.3,1); }
+  body.cfg-open #cfg { transform: none; }
+  #cfg h3 { font-size: 22px; font-weight: 300; letter-spacing: -.01em; color: var(--ink); margin: 0 0 18px; }
+  #cfg h4 { font-size: 13px; font-weight: 400; color: var(--ink-dim); margin: 22px 0 8px; }
+  #demo { display: flex; flex-direction: column; }
+  #demo > button { display: block; width: 100%; text-align: left; background: transparent; border: 0;
+    border-top: 1px solid rgba(255,255,255,.07); padding: 14px 0; font-size: 15px; color: var(--ink); cursor: pointer; transition: color .15s; }
+  #demo > button:last-of-type { border-bottom: 1px solid rgba(255,255,255,.07); }
+  #demo > button:hover { color: rgb(var(--accent)); }
+  #demo [hidden], #dTheme { display: none !important; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(255,255,255,.05); }
+  .seg button { border: 0; background: transparent; padding: 9px 8px; border-radius: 9px; font-size: 13.5px; color: var(--ink-dim); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: rgba(var(--accent), .18); color: var(--ink); }
+  #demo label { font-size: 13px; color: var(--ink-dim); display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
   #demo input[type=range] { width: 150px; accent-color: rgb(var(--accent)); }
-  #vozLista { display: flex; flex-direction: column; gap: 6px; }
-  #vozLista button { display: flex; align-items: center; gap: 10px; width: 100%; background: #141c29; color: #dbe7ff;
-    border: 1px solid #ffffff1c; border-radius: 9px; padding: 8px 10px; font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
-  #vozLista button:hover, #vozLista button.on { border-color: rgba(var(--accent),.7); background: rgba(var(--accent),.12); }
-  #vozLista small { display: block; color: #8fa1ba; font-size: 11.5px; }
-  #vozLista .play { flex: none; width: 26px; height: 26px; border-radius: 13px; display: grid; place-items: center;
-    background: rgba(var(--accent),.18); color: rgb(var(--accent)); font-size: 11px; }
-  #why { font-size: 12px; color: #a9b8cf; line-height: 1.45; }
+  #vozLista { display: flex; flex-direction: column; }
+  #vozLista button { display: flex; align-items: center; gap: 12px; width: 100%; background: transparent; border: 0;
+    border-top: 1px solid rgba(255,255,255,.07); padding: 11px 0; font-size: 14.5px; color: var(--ink); cursor: pointer; text-align: left; }
+  #vozLista button.on { color: rgb(var(--accent)); }
+  #vozLista small { display: block; color: var(--ink-dim); font-size: 12.5px; margin-top: 2px; }
+  #vozLista .play { flex: none; width: 28px; height: 28px; border-radius: 14px; display: grid; place-items: center;
+    background: rgba(var(--accent), .14); color: rgb(var(--accent)); font-size: 10px; }
+  #why { display: none; }
 </style>
 </head>
-<body class="mode-hidden">
-  <div id="pill" title="Clique para expandir">
+<body class="mode-hidden" data-status="aguardando">
+  <div id="pill" role="button" tabindex="0" title="Abrir o Jarvis">
     <canvas id="mini" width="64" height="64"></canvas>
-    <div class="txt"><span class="name">Jarvis</span><span class="sub" id="pillSub">Ouvindo…</span></div>
-    <div class="bars" id="bars"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="txt"><span class="name">Jarvis</span><span class="sub" id="pillSub">Pronto</span></div>
+    <div class="bars" id="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
   </div>
 
   <div id="panel">
     <div class="drag" id="drag"></div>
     <div class="period" id="period">Azul</div>
     <div class="win-btns">
-      <button id="btnCollapse" title="Recolher">–</button>
-      <button id="btnClose" title="Fechar">×</button>
+      <button id="btnCollapse" title="Recolher para a pílula" aria-label="Recolher">&#8722;</button>
+      <button id="btnClose" title="Esconder" aria-label="Esconder">&#215;</button>
     </div>
     <canvas id="orb"></canvas>
-    <div id="status">OUVINDO</div>
-    <div id="transcript"><span class="chip" id="who">VOCÊ</span><span class="text" id="tText">Diga “Ei Jarvis” ou “Bom dia Jarvis”…</span><input id="tInput" type="text" autocomplete="off" placeholder="Digite para o Jarvis e aperte Enter" hidden></div>
+    <div id="transcript" aria-live="polite">
+      <span id="who"></span>
+      <p id="tUser"></p>
+      <p id="tText" class="dica">Diga “Ei Jarvis” ou “Bom dia, Jarvis”</p>
+    </div>
+    <div id="status">Ouvindo</div>
+    <label id="escrever"><input id="tInput" type="text" autocomplete="off" placeholder="Ou escreva aqui e aperte Enter" aria-label="Escrever para o Jarvis"></label>
   </div>
 
+  <div id="audioMsg" role="alert" style="display:none;position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:20;max-width:90vw;background:#2a1710;color:#ffd9c2;border:1px solid #ff9f5a55;border-radius:10px;padding:8px 12px;font-size:13px"></div>
 
-  <div id="audioMsg" style="display:none;position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:20;max-width:90vw;background:#3a1d12;color:#ffd9c2;border:1px solid #ff9f5a66;border-radius:10px;padding:8px 12px;font-size:13px"></div>
-
-  <button id="cfgBtn" title="Configurações" aria-label="Configurações"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
-  <div id="cfg">
-  <h3>CONFIGURAÇÕES</h3>
+  <button id="cfgBtn" title="Ajustes" aria-label="Ajustes" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+  <aside id="cfg" aria-label="Ajustes">
+  <h3>Ajustes</h3>
   <div id="demo">
-    <button id="dWake">Simular “Ei Jarvis” (ou clique na esfera)</button>
-    <button id="dToggle">Alternar: pílula no topo / tela cheia</button>
+    <button id="dWake">Simular “Ei Jarvis”</button>
+    <button id="dToggle">Ver como pílula no topo</button>
+    <button id="dSay">Ouvir a voz do Jarvis</button>
+    <h4>Cor</h4>
+    <div class="seg" role="group" aria-label="Cor">
+      <button data-tema="fixo" aria-pressed="true">Azul sempre</button>
+      <button data-tema="dinamico" aria-pressed="false">Muda com a hora</button>
+    </div>
     <select id="dTheme">
-      <option value="fixo">Tema: azul fixo</option>
-      <option value="dinamico">Tema: dinâmico (hora atual)</option>
-      <option value="hora">Tema: dinâmico (escolher hora)</option>
+      <option value="fixo">fixo</option>
+      <option value="dinamico">dinamico</option>
+      <option value="hora">hora</option>
     </select>
-    <select id="dVoice" title="Voz do Jarvis" hidden><option value="">Voz: carregando…</option></select>
+    <select id="dVoice" hidden><option value="">Voz</option></select>
     <label hidden>Tom <input type="range" id="dPitch" min="0.5" max="1.5" step="0.05" value="0.85"></label>
     <label hidden>Velocidade <input type="range" id="dRate" min="0.7" max="1.4" step="0.05" value="1.05"></label>
-    <button id="dSay">Testar voz</button>
     <label id="dHourWrap" style="display:none">Hora <input type="range" id="dHour" min="0" max="23.75" step="0.25" value="9"><span id="dHourLbl">09:00</span></label>
   </div>
   <div id="vozes" hidden>
-    <h3>COMPARAR VOZES</h3>
+    <h4>Comparar vozes</h4>
     <div id="vozLista"></div>
   </div>
   <div id="why" hidden></div>
-  </div>
+  </aside>
 
 <script>
 /* =====================================================================
@@ -191,7 +232,7 @@ const S = {
   accent: hexToRgb(FIXED_BLUE), target: hexToRgb(FIXED_BLUE), energy: 1, targetEnergy: 1,
   theme: { modo: "fixo", cor_fixa: FIXED_BLUE, hora: null }, periodName: "Azul",
 };
-const STATUS_TXT = { aguardando: "AGUARDANDO", ouvindo: "OUVINDO", processando: "PROCESSANDO", falando: "RESPONDENDO" };
+const STATUS_TXT = { aguardando: "Aguardando", ouvindo: "Ouvindo", processando: "Pensando", falando: "Respondendo" };
 const PILL_TXT = { aguardando: "Pronto", ouvindo: "Ouvindo…", processando: "Pensando…", falando: "Respondendo" };
 
 function applyTheme() {
@@ -346,9 +387,12 @@ function frame(now) {
 
   if (S.mode === "expanded") {
     const dpr = window.devicePixelRatio || 1, w = orb.clientWidth, h = orb.clientHeight;
-    if (orb.width !== Math.round(w * dpr)) { orb.width = Math.round(w * dpr); orb.height = Math.round(h * dpr); }
+    if (orb.width !== Math.round(w * dpr) || orb.height !== Math.round(h * dpr)) { orb.width = Math.round(w * dpr); orb.height = Math.round(h * dpr); }
     octx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (w > 200 && h > 260) drawOrb(octx, w, h, t, big, { R: Math.min(w, h - 120) * 0.30, cy: (h - 110) / 2 + 22, edges: true, rings: true });
+    // esfera acima da legenda: o espaço de baixo (~200 px) fica para o texto
+    // os anéis vão até 1,5 R: cabe entre o topo e a faixa da legenda (240 px de baixo)
+    const R = Math.max(40, Math.min((h - 256) / 3, (w - 32) / 3));
+    if (w > 200 && h > 320) drawOrb(octx, w, h, t, big, { R, cy: 16 + 1.5 * R + Math.max(0, (h - 256 - 3 * R) / 2), edges: true, rings: true });
   }
   if (S.mode === "pill") {
     drawOrb(mctx, 64, 64, t, small, { R: 21, edges: true, ps: 1.4, lw: 0.8 });
@@ -372,18 +416,23 @@ window.jarvis = {
   setMode(m) { S.mode = m; document.body.classList.remove("mode-hidden", "mode-pill", "mode-expanded"); document.body.classList.add("mode-" + m); },
   setStatus(s) {
     S.status = s;
-    document.getElementById("status").textContent = STATUS_TXT[s] || s.toUpperCase();
+    document.getElementById("status").textContent = STATUS_TXT[s] || s;
+    document.body.dataset.status = s;
     document.getElementById("pillSub").textContent = PILL_TXT[s] || s;
   },
   setTranscript(text, who, typing) {
-    document.getElementById("who").textContent = who === "jarvis" ? "JARVIS" : "VOCÊ";
-    const el = document.getElementById("tText");
-    el.textContent = text; if (typing) el.insertAdjacentHTML("beforeend", "<span class='caret'></span>");
+    const el = document.getElementById("tText"), eu = document.getElementById("tUser");
+    el.classList.remove("dica");
+    if (who === "jarvis") {
+      el.textContent = text; if (typing) el.insertAdjacentHTML("beforeend", "<span class='caret'></span>");
+    } else {
+      eu.textContent = text; el.textContent = "";
+    }
     if (text && S.mode === "pill") document.getElementById("pillSub").textContent = text;
   },
   setNoMic(on) {
     S.semMic = on;
-    if (on) { abrirDigitacao("Sem microfone: digite para o Jarvis e aperte Enter"); document.getElementById("pillSub").textContent = "Sem microfone · clique para digitar"; }
+    if (on) { abrirDigitacao("Sem microfone: escreva aqui e aperte Enter"); document.getElementById("pillSub").textContent = "Sem microfone. Clique para escrever"; }
     else fecharDigitacao();
   },
   setLevel(v) { S.level = Math.max(0, Math.min(1, v)); },
@@ -393,21 +442,22 @@ applyTheme();
 setInterval(applyTheme, 60 * 1000); // reavalia o período a cada minuto
 
 document.getElementById("pill").onclick = () => bridge ? send("expand") : jarvis.setMode("expanded");
+document.getElementById("pill").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } };
 
 /* ---------- Digitar em vez de falar (clique na barra de transcrição) ---------- */
 const tBar = document.getElementById("transcript"), tInput = document.getElementById("tInput");
+const PH_PADRAO = tInput.placeholder;
 function abrirDigitacao(ph) {
-  tBar.classList.add("digitando"); tInput.hidden = false;
-  if (ph) tInput.placeholder = ph;
+  tInput.placeholder = ph || PH_PADRAO;
   setTimeout(() => tInput.focus(), 30);
 }
-function fecharDigitacao() { tBar.classList.remove("digitando"); tInput.hidden = true; tInput.value = ""; }
-tBar.addEventListener("click", e => { e.stopPropagation(); if (tInput.hidden) abrirDigitacao(); });
+function fecharDigitacao() { tInput.value = ""; tInput.placeholder = PH_PADRAO; tInput.blur(); }
+document.getElementById("escrever").addEventListener("click", e => e.stopPropagation());
 tInput.addEventListener("keydown", e => {
   if (e.key === "Escape") { if (!S.semMic) fecharDigitacao(); return; }
   if (e.key !== "Enter" || !tInput.value.trim()) return;
   const txt = tInput.value.trim(); tInput.value = "";
-  fecharDigitacao();
+  if (!S.semMic) fecharDigitacao();
   jarvis.setTranscript(txt, "voce");
   if (bridge) send("texto:" + txt);
   else if (window.demoTexto) window.demoTexto(txt);
@@ -567,10 +617,17 @@ if (window.qt && qt.webChannelTransport) {
     jarvis.setStatus("aguardando");
   };
   document.getElementById("dWake").onclick = () => { document.body.classList.remove("cfg-open"); demo(); };
-  document.getElementById("cfgBtn").onclick = e => { e.stopPropagation(); document.body.classList.toggle("cfg-open"); };
+  document.getElementById("cfgBtn").onclick = e => { e.stopPropagation(); const on = document.body.classList.toggle("cfg-open"); e.currentTarget.setAttribute("aria-expanded", on); };
+  document.querySelectorAll(".seg button").forEach(b => b.onclick = () => {
+    document.querySelectorAll(".seg button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    sel.value = b.dataset.tema; sel.onchange();
+  });
   document.getElementById("orb").onclick = () => { if (document.body.classList.contains("cfg-open")) document.body.classList.remove("cfg-open"); else demo(); };
   document.getElementById("pill").addEventListener("click", () => document.body.classList.remove("cfg-open"));
-  document.getElementById("dToggle").onclick = () => jarvis.setMode(S.mode === "expanded" ? "pill" : "expanded");
+  document.getElementById("dToggle").onclick = e => {
+    jarvis.setMode(S.mode === "expanded" ? "pill" : "expanded");
+    e.currentTarget.textContent = S.mode === "expanded" ? "Ver como pílula no topo" : "Ver em tela cheia";
+  };
   const sel = document.getElementById("dTheme"), hr = document.getElementById("dHour"), hl = document.getElementById("dHourLbl");
   const fmt = v => String(Math.floor(v)).padStart(2, "0") + ":" + String(Math.round((v % 1) * 60)).padStart(2, "0");
   sel.onchange = () => {

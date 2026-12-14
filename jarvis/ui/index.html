@@ -55,7 +55,7 @@
   .win-btns button:hover { background: rgba(255,255,255,.07); color: var(--ink); }
 
   /* Legenda: o que você disse (pequeno) e a resposta do Jarvis (grande) */
-  #transcript { position: absolute; left: 50%; transform: translateX(-50%); bottom: 92px;
+  #transcript { position: absolute; left: 50%; transform: translateX(-50%); bottom: 60px;
     width: min(680px, calc(100% - 48px)); text-align: center; display: flex; flex-direction: column; gap: 10px; }
   #tUser { font-size: 15px; line-height: 1.4; color: var(--ink-dim); min-height: 1.4em;
     font-stretch: 87.5%; font-variation-settings: "wdth" 87.5; }
@@ -70,7 +70,7 @@
   @keyframes blink { 50% { opacity: 0; } }
 
   /* Estado: uma palavra com um ponto que pulsa enquanto ouve ou fala */
-  #status { position: absolute; left: 0; right: 0; bottom: 64px; text-align: center; font-size: 13px;
+  #status { position: absolute; left: 0; right: 0; bottom: 30px; text-align: center; font-size: 13px;
     letter-spacing: .02em; color: rgba(var(--accent), .95); display: flex; justify-content: center; align-items: center; gap: 8px; }
   #status::before { content: ""; width: 6px; height: 6px; border-radius: 3px; background: rgb(var(--accent));
     box-shadow: 0 0 10px rgb(var(--accent)); opacity: .5; }
@@ -79,8 +79,11 @@
   @keyframes pulso { 50% { opacity: 1; transform: scale(1.5); } }
 
   /* Campo para escrever: só uma linha fina, sempre ali (serve também sem microfone) */
+  /* Campo de escrever: só aparece quando não há microfone */
+  #escrever { display: none; }
+  body.sem-mic #escrever { display: flex; }
   #escrever { position: absolute; left: 50%; transform: translateX(-50%); bottom: 18px;
-    width: min(420px, calc(100% - 48px)); display: flex; align-items: center; gap: 10px;
+    width: min(420px, calc(100% - 48px)); align-items: center; gap: 10px;
     border-bottom: 1px solid rgba(255,255,255,.1); padding: 6px 2px; transition: border-color .2s; }
   #escrever:focus-within { border-color: rgba(var(--accent), .7); }
   #tInput { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: var(--ink); font-size: 14px; text-align: center; }
@@ -97,8 +100,10 @@
   body.preview #panel { border-radius: 0; box-shadow: none; background: transparent; transform: none; }
   body.preview .win-btns, body.preview .drag { display: none; }
   body.preview #orb { cursor: pointer; }
-  body.preview #transcript { bottom: 112px; }
-  body.preview #status { bottom: 80px; }
+  body.preview #transcript { bottom: 76px; }
+  body.preview #status { bottom: 42px; }
+  body.sem-mic #transcript { bottom: 92px; } body.sem-mic #status { bottom: 64px; }
+  body.preview.sem-mic #transcript { bottom: 112px; } body.preview.sem-mic #status { bottom: 80px; }
   body.preview #escrever { bottom: 26px; }
 
   #cfgBtn { display: none; }
@@ -391,8 +396,8 @@ function frame(now) {
     octx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // esfera acima da legenda: o espaço de baixo (~200 px) fica para o texto
     // os anéis vão até 1,5 R: cabe entre o topo e a faixa da legenda (240 px de baixo)
-    const R = Math.max(40, Math.min((h - 256) / 3, (w - 32) / 3));
-    if (w > 200 && h > 320) drawOrb(octx, w, h, t, big, { R, cy: 16 + 1.5 * R + Math.max(0, (h - 256 - 3 * R) / 2), edges: true, rings: true });
+    const R = Math.max(40, Math.min((h - (S.semMic ? 256 : 222)) / 3, (w - 32) / 3));
+    if (w > 200 && h > 320) drawOrb(octx, w, h, t, big, { R, cy: 16 + 1.5 * R + Math.max(0, (h - (S.semMic ? 256 : 222) - 3 * R) / 2), edges: true, rings: true });
   }
   if (S.mode === "pill") {
     drawOrb(mctx, 64, 64, t, small, { R: 21, edges: true, ps: 1.4, lw: 0.8 });
@@ -431,7 +436,7 @@ window.jarvis = {
     if (text && S.mode === "pill") document.getElementById("pillSub").textContent = text;
   },
   setNoMic(on) {
-    S.semMic = on;
+    S.semMic = on; document.body.classList.toggle("sem-mic", on);
     if (on) { abrirDigitacao("Sem microfone: escreva aqui e aperte Enter"); document.getElementById("pillSub").textContent = "Sem microfone. Clique para escrever"; }
     else fecharDigitacao();
   },

@@ -33,16 +33,12 @@ APPS = {
     "youtube": "https://www.youtube.com",
 }
 
+# Curta de propósito: o qwen3.5 (modelo híbrido) não reaproveita cache no Ollama e relê o prompt
+# inteiro a cada pergunta (~47 tokens/s nesta CPU), então cada token aqui custa tempo de resposta.
 PERSONA = (
-    "Você é o Jarvis, assistente pessoal por voz no PC do usuário, inspirado no Jarvis do Homem de Ferro. "
-    "Responda sempre em português do Brasil, de forma educada, direta e com um toque de elegância britânica. "
-    "Suas respostas serão faladas em voz alta: use no máximo 2 ou 3 frases curtas, sem listas, sem markdown, "
-    "sem emojis e sem links. Trate o usuário por 'senhor'. "
-    "Seu nome é apenas Jarvis: nunca se chame de OpenJarvis nem de outro nome. "
-    "Você não tem acesso à internet: se perguntarem algo que muda com o tempo (preços, notícias, resultados), "
-    "diga que não tem essa informação atualizada em vez de inventar. Não diga que consegue controlar o PC "
-    "ou gerenciar tarefas. Se pedirem algo assim, diga que ainda está aprendendo isso. "
-    "Se pedirem uma piada, conte uma piada curta e simples em português."
+    "Você é o Jarvis, assistente de voz elegante. Responda em português do Brasil, em 1 ou 2 frases curtas, "
+    "sem markdown nem emojis, chamando o usuário de 'senhor'. Só se perguntarem preços, cotações ou notícias, "
+    "diga que não tem o dado atualizado. Piadas pode contar."
 )
 
 
@@ -102,6 +98,7 @@ class Cerebro:
         self.cfg = cfg or {}
         self.url = self.cfg.get("url", "http://127.0.0.1:8000").rstrip("/")
         self.modelo = self.cfg.get("modelo", "")
+        self.ollama_url = self.cfg.get("ollama_url", "http://127.0.0.1:11434").rstrip("/")
         self.timeout = float(self.cfg.get("tempo_limite_s", 90))
         self.historico: list[dict] = []
         self._ultima = 0.0
@@ -145,45 +142,44 @@ class Cerebro:
                 pass
         return self.modelo
 
-    def _manter_carregado(self):
-        """O Ollama descarrega o modelo após 5 min parado, e recarregar do disco leva 10–25 s.
-        Pede ao Ollama para manter o modelo na memória por mais tempo (cada resposta do OpenJarvis
-        volta o prazo para 5 min, por isso isto roda depois de cada conversa)."""
-        minutos = self.cfg.get("manter_ia_carregada_min", 30)
-        if not minutos or not self._modelo():
-            return
+    # ---------- Ollama direto (caminho principal) ----------
+    def _ollama(self, msgs: list[dict], num_predict: int, timeout: float) -> str:
+        """Chama o Ollama sem passar pelo OpenJarvis: prompt menor, sem raciocínio (think) e com
+        keep_alive em toda chamada, para o modelo não sair da memória entre conversas."""
+        corpo = {"model": self._modelo(), "messages": msgs, "stream": False, "think": False,
+                 "keep_alive": f"{int(self.cfg.get('manter_ia_carregada_min', 30))}m",
+                 "options": {"num_ctx": int(self.cfg.get("num_ctx", 4096)), "num_predict": num_predict,
+                             "temperature": 0.5}}
+        req = urllib.request.Request(self.ollama_url + "/api/chat", data=json.dumps(corpo).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8"))["message"].get("content") or ""
 
-        def pedir():
-            try:
-                base = self.cfg.get("ollama_url", "http://127.0.0.1:11434").rstrip("/")
-                with urllib.request.urlopen(base + "/api/ps", timeout=5) as r:
-                    carregados = json.loads(r.read().decode("utf-8")).get("models", [])
-                atual = next((m for m in carregados if m.get("name") == self._modelo()), None)
-                if not atual:
-                    return  # não está carregado: não força carga (o OpenJarvis carrega no próximo pedido)
-                # mesmo tamanho de contexto do modelo carregado; outro valor faria o Ollama recarregá-lo
-                corpo = json.dumps({"model": self._modelo(), "keep_alive": f"{int(minutos)}m",
-                                    "options": {"num_ctx": atual.get("context_length", 4096)}}).encode()
-                req = urllib.request.Request(base + "/api/generate", data=corpo,
-                                             headers={"Content-Type": "application/json"})
-                urllib.request.urlopen(req, timeout=120).read()
-            except Exception as e:
-                print("[cerebro] não consegui manter a IA carregada:", e, flush=True)
-        threading.Thread(target=pedir, daemon=True).start()
+    def _openjarvis(self, msgs: list[dict]) -> str:
+        """Reserva, caso o Ollama não responda direto."""
+        r = self._req("/v1/chat/completions",
+                      {"model": self._modelo(), "messages": msgs, "temperature": 0.5, "max_tokens": 90},
+                      timeout=self.timeout)
+        return r["choices"][0]["message"].get("content") or ""
 
     # ---------- conversa ----------
     def aquecer(self):
         """Carrega o modelo na memória logo no início, para a 1ª resposta não demorar."""
         for _ in range(30):
-            if self.online():
-                try:
-                    self._req("/v1/chat/completions", {"model": self._modelo(), "max_tokens": 1,
-                                                       "messages": [{"role": "user", "content": "oi"}]}, timeout=120)
-                    print("[cerebro] IA pronta.", flush=True)
-                except Exception:
-                    pass
-                self._manter_carregado()
+            try:
+                # mesmo prefixo (PERSONA) das conversas, com o mesmo num_ctx: o Ollama não recarrega depois
+                self._ollama([{"role": "system", "content": PERSONA}, {"role": "user", "content": "oi"}],
+                             num_predict=1, timeout=180)
+                print("[cerebro] IA pronta.", flush=True)
                 return
+            except Exception:
+                if self.online():  # Ollama direto falhou, mas o OpenJarvis está de pé: aquece por ele
+                    try:
+                        self._openjarvis([{"role": "user", "content": "oi"}])
+                        print("[cerebro] IA pronta (via OpenJarvis).", flush=True)
+                        return
+                    except Exception:
+                        pass
             time.sleep(2)
 
     def responder(self, comando: str) -> str:
@@ -221,13 +217,14 @@ class Cerebro:
                 msgs.insert(1, {"role": "system", "content": "Informação da Wikipédia para basear a resposta "
                                 "(resuma em até 2 frases, sem citar a fonte):\n" + contexto[:1500]})
             try:
-                r = self._req("/v1/chat/completions",
-                              {"model": self._modelo(), "messages": msgs, "temperature": 0.5, "max_tokens": 90},
-                              timeout=self.timeout)
-                texto = _limpar(r["choices"][0]["message"].get("content") or "")
+                try:
+                    texto = _limpar(self._ollama(msgs, num_predict=90, timeout=self.timeout))
+                except Exception as e:
+                    print("[cerebro] Ollama direto falhou, tentando o OpenJarvis:", e, flush=True)
+                    texto = _limpar(self._openjarvis(msgs))
             except (urllib.error.URLError, ConnectionError, TimeoutError, OSError):
                 self.historico.pop()
-                return "Meu cérebro de IA está desligado no momento, senhor. Verifique o OpenJarvis."
+                return "Meu cérebro de IA está desligado no momento, senhor. Verifique o Ollama."
             except Exception as e:
                 self.historico.pop()
                 print("[cerebro] erro:", e)
@@ -235,7 +232,6 @@ class Cerebro:
             texto = texto or "Desculpe, senhor, não consegui formular uma resposta."
             self.historico.append({"role": "assistant", "content": texto})
             self._ultima = time.time()
-            self._manter_carregado()
             return texto
 
 

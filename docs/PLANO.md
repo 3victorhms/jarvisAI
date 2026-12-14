@@ -108,6 +108,21 @@ transcrição) e a resposta esperada de cada uma. Um script roda tudo e mostra:
 
 Toda mudança de modelo ou de prompt só entra se não piorar esses números.
 
+## Andamento (pausado em dez/2026)
+
+- **Etapa 7 (medir): feita.** `tests/perguntas.json` tem 40 frases e `python -m tests.medir`
+  compara regras e IA. Linha de base das regras: 31 de 40 certas (78%). Falham em frases como
+  "quanto está o dola", "converte 50 dólares para reais", "tá fazendo frio lá fora" e
+  "toca uma música do Legião Urbana".
+- **Etapa 2 (IA escolhe a ferramenta): código pronto, ainda não medido no PC.** Está em
+  `jarvis/roteador.py` (prompt com exemplos, esquema JSON e leitura validada) e em
+  `Cerebro.rotear`/`executar`. Vem **desligada**: para ligar, coloque `"roteador": "ia"`
+  em `cerebro` no `config.json`. Se a IA falhar, o Jarvis volta para as regras sozinho.
+  Ao retomar: rodar `python -m tests.medir` e ver o placar e o tempo. O qwen3.5 relê o
+  prompt inteiro a cada pergunta, então talvez valha um modelo que reaproveite o cache
+  (qwen3, gemma3) só para rotear.
+- Conversão de valores ("50 dólares dão…") já existe em `ferramentas.cotacao_codigos`.
+
 ## Ordem sugerida
 
 1. Etapa 7 (medir), para ter a base de comparação.

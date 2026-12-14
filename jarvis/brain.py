@@ -1,9 +1,10 @@
 """Cérebro do Jarvis.
 
-1. Comandos rápidos locais (abrir programas, horas, data) respondem na hora, sem IA.
-2. Todo o resto vai para o OpenJarvis (servidor local compatível com a API da OpenAI),
-   que roda um modelo de IA no próprio PC via Ollama.
-3. Se o OpenJarvis estiver desligado, o Jarvis avisa em vez de travar.
+1. Horas e data respondem na hora, sem IA.
+2. Para o resto, a IA local escolhe a ferramenta em JSON (jarvis/roteador.py): cotação, clima,
+   Wikipédia, abrir apps, pesquisas. Dados exatos vêm do código, nunca da memória do modelo.
+3. O que não é ferramenta vira conversa com a IA (Ollama direto; OpenJarvis de reserva).
+4. Sem IA, o roteamento cai nas regras por palavras-chave.
 """
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ import urllib.parse
 import urllib.request
 import webbrowser
 
-from . import ferramentas
+from . import ferramentas, roteador
 from .voice import normalizar
 
 DIAS = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"]
@@ -54,36 +55,12 @@ def _abrir(alvo: str):
         subprocess.Popen([alvo])  # alvo vem só da tabela APPS
 
 
-def comando_rapido(comando: str) -> str | None:
-    """Comandos que não precisam de IA. Retorna None se não reconhecer."""
-    c = normalizar(comando)
-    agora = dt.datetime.now()
-    if not c:
-        return "Estou aqui, senhor. Pode falar."
-    if c.startswith(("que horas", "que hora e", "me diz as horas")) or c == "horas":
-        return f"São {agora:%H:%M}, senhor."
-    if c.startswith("que dia") or "data de hoje" in c:
-        return f"Hoje é {DIAS[agora.weekday()]}, {agora.day} de {MESES[agora.month - 1]}."
-    if c.startswith(("abre ", "abra ", "abrir ", "abri ")):
-        for nome, alvo in APPS.items():
-            if normalizar(nome) in c:
-                _abrir(alvo)
-                return f"Abrindo {nome}."
-    if c.startswith(("pesquisa ", "pesquise ", "procura ", "procure ")) and re.search(r"\bno (google|navegador)\b", c):
-        termo = re.sub(r"^\w+ |\bno (google|navegador)\b", "", c).strip()
-        webbrowser.open("https://www.google.com/search?q=" + urllib.parse.quote_plus(termo))
-        return f"Abrindo a pesquisa por {termo} no navegador."
-    if c.startswith(("pesquisa ", "pesquise ", "procura ", "procure ")) and "youtube" in c:
-        termo = re.sub(r"^\w+ |\bno youtube\b", "", c).strip()
-        webbrowser.open("https://www.youtube.com/results?search_query=" + urllib.parse.quote_plus(termo))
-        return f"Procurando {termo} no YouTube."
+def _achar_app(termo: str) -> tuple[str, str] | None:
+    t = normalizar(termo)
+    for nome, alvo in APPS.items():
+        if normalizar(nome) in t or (t and t in normalizar(nome)):
+            return nome, alvo
     return None
-
-
-PALAVRAS_CLIMA = ("clima", "previsao do tempo", "temperatura", "vai chover", "esta chovendo", "quantos graus", "como esta o tempo")
-PALAVRAS_COTACAO = ("dolar", "euro", "libra", "bitcoin", "iene", "cotacao")
-PERGUNTA_FATO = re.compile(r"^(?:pesquis\w*|procur\w*|me fala sobre|o que (?:e|foi|sao)|quem (?:e|foi|sao|era)|"
-                           r"me (?:explica|conta) (?:o que e|quem (?:e|foi)))\s+(?:sobre\s+)?(?:o |a |os |as )?(.+)$")
 
 
 def _limpar(t: str) -> str:
@@ -143,13 +120,16 @@ class Cerebro:
         return self.modelo
 
     # ---------- Ollama direto (caminho principal) ----------
-    def _ollama(self, msgs: list[dict], num_predict: int, timeout: float) -> str:
+    def _ollama(self, msgs: list[dict], num_predict: int, timeout: float, formato: dict | None = None,
+                temperatura: float = 0.5) -> str:
         """Chama o Ollama sem passar pelo OpenJarvis: prompt menor, sem raciocínio (think) e com
         keep_alive em toda chamada, para o modelo não sair da memória entre conversas."""
         corpo = {"model": self._modelo(), "messages": msgs, "stream": False, "think": False,
                  "keep_alive": f"{int(self.cfg.get('manter_ia_carregada_min', 30))}m",
                  "options": {"num_ctx": int(self.cfg.get("num_ctx", 4096)), "num_predict": num_predict,
-                             "temperature": 0.5}}
+                             "temperature": temperatura}}
+        if formato:
+            corpo["format"] = formato  # o Ollama obriga a resposta a seguir este esquema JSON
         req = urllib.request.Request(self.ollama_url + "/api/chat", data=json.dumps(corpo).encode(),
                                      headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -182,30 +162,65 @@ class Cerebro:
                         pass
             time.sleep(2)
 
-    def responder(self, comando: str) -> str:
-        rapido = comando_rapido(comando)
-        if rapido:
-            return rapido
+    # ---------- roteamento ----------
+    def rotear(self, comando: str) -> tuple[dict, str]:
+        """Escolhe a ferramenta. Devolve (escolha, origem), com origem 'regras' ou 'ia'."""
         c = normalizar(comando)
+        hd = roteador.e_hora_ou_data(c)
+        if hd:
+            return roteador.rotear_regras(c), "regras"
+        if self.cfg.get("roteador", "regras") == "ia" and self._modelo():
+            try:
+                bruto = self._ollama([{"role": "system", "content": roteador.PROMPT},
+                                      {"role": "user", "content": comando}],
+                                     num_predict=60, timeout=self.timeout, formato=roteador.ESQUEMA, temperatura=0)
+                escolha = roteador.ler_json(bruto)
+                if escolha:
+                    return escolha, "ia"
+                print("[cerebro] resposta do roteador inválida:", bruto[:120], flush=True)
+            except Exception as e:
+                print("[cerebro] roteador da IA falhou, usando regras:", e, flush=True)
+        return roteador.rotear_regras(c), "regras"
 
-        # Dados ao vivo: a IA local não tem internet, então buscamos antes
-        if any(p in c for p in PALAVRAS_COTACAO):
-            r = ferramentas.cotacao(c)
+    def responder(self, comando: str) -> str:
+        if not normalizar(comando):
+            return "Estou aqui, senhor. Pode falar."
+        escolha, origem = self.rotear(comando)
+        print(f"[cerebro] {origem}: {json.dumps(escolha, ensure_ascii=False)}", flush=True)
+        return self.executar(escolha, comando)
+
+    def executar(self, e: dict, comando: str) -> str:
+        f, termo = e["ferramenta"], e.get("termo", "")
+        agora = dt.datetime.now()
+        if f == "horas":
+            return f"São {agora:%H:%M}, senhor."
+        if f == "data":
+            return f"Hoje é {DIAS[agora.weekday()]}, {agora.day} de {MESES[agora.month - 1]}."
+        if f == "abrir_app":
+            app = _achar_app(termo)
+            if not app:
+                return f"Ainda não sei abrir {termo or 'isso'}, senhor."
+            _abrir(app[1])
+            return f"Abrindo {app[0]}."
+        if f == "pesquisar_web" and termo:
+            webbrowser.open("https://www.google.com/search?q=" + urllib.parse.quote_plus(termo))
+            return f"Abrindo a pesquisa por {termo} no navegador."
+        if f == "pesquisar_youtube" and termo:
+            webbrowser.open("https://www.youtube.com/results?search_query=" + urllib.parse.quote_plus(termo))
+            return f"Procurando {termo} no YouTube."
+        if f == "cotacao":
+            r = ferramentas.cotacao_codigos(e.get("moedas") or [], e.get("valor"))
             if r:
                 return r
-        if any(p in c for p in PALAVRAS_CLIMA):
-            r = ferramentas.clima(c, self.cfg.get("cidade", ""))
-            if r:
-                return r
-        contexto = None
-        m = PERGUNTA_FATO.match(c)
-        if m:
-            contexto = ferramentas.wikipedia(m.group(1))
+        if f == "clima":
+            return ferramentas.clima_cidade(e.get("cidade") or self.cfg.get("cidade", "")) or "Não consegui ver o clima, senhor."
+        if f == "wikipedia" and termo:
+            contexto = ferramentas.wikipedia(termo)
             if contexto:
                 # resposta direta da Wikipédia (~1 s), sem esperar a IA local resumir
                 texto = re.sub(r"\s*\([^()]*\)", "", contexto)  # tira parênteses (pronúncia, datas longas)
                 return " ".join(re.split(r"(?<=[.!?])\s+", texto.strip())[:2])
-        return self._conversar(comando, contexto)
+        return self._conversar(comando)
 
     def _conversar(self, comando: str, contexto: str | None = None) -> str:
         with self._lock:

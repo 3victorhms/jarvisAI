@@ -38,9 +38,18 @@ def _reais(v: float) -> str:
     return s + (f" e {centavos} centavos" if centavos else "")
 
 
+NOME_MOEDA = {cod: nome for cod, nome in MOEDAS.values()}
+PLURAL = {"dólar": "dólares", "peso argentino": "pesos argentinos"}
+
+
 def cotacao(c: str) -> str | None:
     """c = comando normalizado (sem acentos). Ex.: 'quanto esta o dolar hoje'."""
-    pedidas = [(cod, nome) for chave, (cod, nome) in MOEDAS.items() if chave in c]
+    return cotacao_codigos([cod for chave, (cod, _) in MOEDAS.items() if chave in c])
+
+
+def cotacao_codigos(codigos: list[str], valor: float | None = None) -> str | None:
+    """Cotação em reais das moedas pedidas (USD, EUR…). Com valor, converte: '50 dólares dão…'."""
+    pedidas = [(cod, NOME_MOEDA[cod]) for cod in dict.fromkeys(codigos) if cod in NOME_MOEDA]
     if not pedidas:
         return None
     try:
@@ -53,15 +62,23 @@ def cotacao(c: str) -> str | None:
         d = dados.get(f"{cod}BRL")
         if not d:
             continue
-        valor, var = float(d["bid"]), float(d.get("pctChange", 0) or 0)
+        if valor:
+            qtd = f"{valor:g}".replace(".", ",")
+            plural = nome if valor == 1 else PLURAL.get(nome, nome + "s")
+            partes.append(f"{qtd} {plural} dão {_reais(valor * float(d['bid']))}")
+            continue
+        valor_un, var = float(d["bid"]), float(d.get("pctChange", 0) or 0)
         tendencia = f", {'alta' if var > 0 else 'queda'} de {abs(var):.1f}% hoje".replace(".", ",") if abs(var) >= 0.05 else ""
-        partes.append(f"O {nome} está em {_reais(valor)}{tendencia}")
+        partes.append(f"O {nome} está em {_reais(valor_un)}{tendencia}")
     return ". ".join(partes) + "." if partes else None
 
 
 def clima(c: str, cidade_padrao: str = "") -> str | None:
     m = re.search(r"\b(?:em|de|no|na)\s+([a-z ]{3,40})$", c)
-    cidade = (m.group(1).strip() if m else "") or cidade_padrao
+    return clima_cidade((m.group(1).strip() if m else "") or cidade_padrao)
+
+
+def clima_cidade(cidade: str) -> str | None:
     if not cidade:
         return "Qual é a sua cidade, senhor? Coloque em config.json, no campo cerebro.cidade, que eu passo a saber."
     try:

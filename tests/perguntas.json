@@ -1,0 +1,347 @@
+[
+ {
+  "frase": "que horas são",
+  "aceitas": [
+   "horas"
+  ],
+  "checar": {}
+ },
+ {
+  "frase": "me diz as horas por favor",
+  "aceitas": [
+   "horas"
+  ],
+  "checar": {}
+ },
+ {
+  "frase": "que dia é hoje",
+  "aceitas": [
+   "data"
+  ],
+  "checar": {}
+ },
+ {
+  "frase": "hoje é que dia do mês",
+  "aceitas": [
+   "data"
+  ],
+  "checar": {}
+ },
+ {
+  "frase": "qual o valor do dólar hoje",
+  "aceitas": [
+   "cotacao"
+  ],
+  "checar": {
+   "moedas": [
+    "USD"
+   ]
+  }
+ },
+ {
+  "frase": "quanto tá o dólar",
+  "aceitas": [
+   "cotacao"
+  ],
+  "checar": {
+   "moedas": [
+    "USD"
+   ]
+  }
+ },
+ {
+  "frase": "quanto está o dola",
+  "aceitas": [
+   "cotacao"
+  ],
+  "checar": {
+   "moedas": [
+    "USD"
+   ]
+  }
+ },
+ {
+  "frase": "o euro subiu hoje",
+  "aceitas": [
+   "cotacao"
+  ],
+  "checar": {
+   "moedas": [
+    "EUR"
+   ]
+  }
+ },
+ {
+  "frase": "qual a cotação do bitcoin",
+  "aceitas": [
+   "cotacao"
+  ],
+  "checar": {
+   "moedas": [
+    "BTC"
+   ]
+  }
+ },
+ {
+  "frase": "dólar e euro hoje",
+  "aceitas": [
+   "cotacao"
+  ],
+  "checar": {
+   "moedas": [
+    "USD",
+    "EUR"
+   ]
+  }
+ },
+ {
+  "frase": "converte 50 dólares para reais",
+  "aceitas": [
+   "cotacao"
+  ],
+  "checar": {
+   "moedas": [
+    "USD"
+   ],
+   "valor": 50
+  }
+ },
+ {
+  "frase": "quanto dá 200 euros em real",
+  "aceitas": [
+   "cotacao"
+  ],
+  "checar": {
+   "moedas": [
+    "EUR"
+   ],
+   "valor": 200
+  }
+ },
+ {
+  "frase": "vai chover hoje",
+  "aceitas": [
+   "clima"
+  ],
+  "checar": {}
+ },
+ {
+  "frase": "vai chover amanhã em Santos",
+  "aceitas": [
+   "clima"
+  ],
+  "checar": {
+   "cidade": "santos"
+  }
+ },
+ {
+  "frase": "como está o tempo em Belo Horizonte",
+  "aceitas": [
+   "clima"
+  ],
+  "checar": {
+   "cidade": "belo horizonte"
+  }
+ },
+ {
+  "frase": "tá fazendo frio lá fora",
+  "aceitas": [
+   "clima"
+  ],
+  "checar": {}
+ },
+ {
+  "frase": "preciso levar guarda-chuva hoje",
+  "aceitas": [
+   "clima"
+  ],
+  "checar": {}
+ },
+ {
+  "frase": "qual a temperatura agora",
+  "aceitas": [
+   "clima"
+  ],
+  "checar": {}
+ },
+ {
+  "frase": "abre a calculadora",
+  "aceitas": [
+   "abrir_app"
+  ],
+  "checar": {
+   "termo": "calculadora"
+  }
+ },
+ {
+  "frase": "abri o youtube",
+  "aceitas": [
+   "abrir_app",
+   "pesquisar_youtube"
+  ],
+  "checar": {}
+ },
+ {
+  "frase": "abre o explorador de arquivos",
+  "aceitas": [
+   "abrir_app"
+  ],
+  "checar": {
+   "termo": "explorador"
+  }
+ },
+ {
+  "frase": "pode abrir o navegador",
+  "aceitas": [
+   "abrir_app"
+  ],
+  "checar": {
+   "termo": "navegador"
+  }
+ },
+ {
+  "frase": "pesquisa receita de bolo de cenoura no google",
+  "aceitas": [
+   "pesquisar_web"
+  ],
+  "checar": {
+   "termo": "bolo"
+  }
+ },
+ {
+  "frase": "procura no google o horário do jogo do flamengo",
+  "aceitas": [
+   "pesquisar_web"
+  ],
+  "checar": {
+   "termo": "flamengo"
+  }
+ },
+ {
+  "frase": "toca uma música do Legião Urbana",
+  "aceitas": [
+   "pesquisar_youtube"
+  ],
+  "checar": {
+   "termo": "legiao"
+  }
+ },
+ {
+  "frase": "coloca um vídeo de gato no youtube",
+  "aceitas": [
+   "pesquisar_youtube"
+  ],
+  "checar": {
+   "termo": "gato"
+  }
+ },
+ {
+  "frase": "quem foi Santos Dumont",
+  "aceitas": [
+   "wikipedia"
+  ],
+  "checar": {
+   "termo": "santos dumont"
+  }
+ },
+ {
+  "frase": "quem é Ayrton Senna",
+  "aceitas": [
+   "wikipedia"
+  ],
+  "checar": {
+   "termo": "senna"
+  }
+ },
+ {
+  "frase": "o que é fotossíntese",
+  "aceitas": [
+   "wikipedia"
+  ],
+  "checar": {
+   "termo": "fotossintese"
+  }
+ },
+ {
+  "frase": "me fala sobre a Torre Eiffel",
+  "aceitas": [
+   "wikipedia"
+  ],
+  "checar": {
+   "termo": "eiffel"
+  }
+ },
+ {
+  "frase": "o que foi a revolução francesa",
+  "aceitas": [
+   "wikipedia"
+  ],
+  "checar": {
+   "termo": "revolucao francesa"
+  }
+ },
+ {
+  "frase": "me conta uma piada",
+  "aceitas": [
+   "conversa"
+  ],
+  "checar": {}
+ },
+ {
+  "frase": "me dá uma dica para dormir melhor",
+  "aceitas": [
+   "conversa"
+  ],
+  "checar": {}
+ },
+ {
+  "frase": "tudo bem com você",
+  "aceitas": [
+   "conversa"
+  ],
+  "checar": {}
+ },
+ {
+  "frase": "qual é o seu nome",
+  "aceitas": [
+   "conversa"
+  ],
+  "checar": {}
+ },
+ {
+  "frase": "quanto é 15 vezes 12",
+  "aceitas": [
+   "conversa"
+  ],
+  "checar": {}
+ },
+ {
+  "frase": "qual a capital da Austrália",
+  "aceitas": [
+   "conversa",
+   "wikipedia"
+  ],
+  "checar": {}
+ },
+ {
+  "frase": "me ajuda a escrever uma mensagem de aniversário",
+  "aceitas": [
+   "conversa"
+  ],
+  "checar": {}
+ },
+ {
+  "frase": "estou entediado o que eu faço",
+  "aceitas": [
+   "conversa"
+  ],
+  "checar": {}
+ },
+ {
+  "frase": "obrigado Jarvis",
+  "aceitas": [
+   "conversa"
+  ],
+  "checar": {}
+ }
+]

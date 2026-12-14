@@ -1,5 +1,18 @@
 # Jarvis — assistente local para PC (protótipo)
 
+> **Status: pausado.** O Jarvis é um sonho de dev meu, um assistente de voz no estilo do
+> Jarvis do Homem de Ferro, 100% local e gratuito. Ele funciona: ativa com "Ei Jarvis", responde
+> com voz, busca cotações, clima e Wikipédia, e conversa com uma IA rodando no próprio PC.
+>
+> **Limitações conhecidas.** Foi feito num notebook só com CPU e cerca de 10 GB de RAM. Isso
+> limita a IA a modelos pequenos (2B a 4B), que às vezes erram fatos e levam de 2 a 7 s para
+> responder. O reconhecimento de voz também troca palavras, e o modelo de IA maior e o Whisper
+> mais preciso não cabem juntos na memória.
+>
+> **Hardware ideal:** 16 GB de RAM ou mais, com placa de vídeo (GPU) ou um Mac com Apple Silicon.
+>
+> O projeto será retomado no futuro. Os próximos passos estão em [docs/PLANO.md](docs/PLANO.md).
+
 Fica escondido ouvindo o microfone. Quando você diz **“Ei Jarvis”**, **“Bom dia Jarvis”**, “Oi Jarvis”, “Boa noite Jarvis”…
 aparece uma **pílula no topo da tela** (estilo Dynamic Island). Clique nela para **expandir** o painel com a esfera de partículas.
 

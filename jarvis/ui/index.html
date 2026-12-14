@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis</title>
+<style>
+  :root { --accent: 56,160,255; --energy: 1; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: transparent;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: #e8f1ff; user-select: none; }
+
+  /* ---------- Modo prévia (navegador) ---------- */
+  body.preview { background: radial-gradient(1200px 700px at 30% 20%, #1b2433 0%, #0b0f16 55%, #06080c 100%); }
+  body.preview::before { content: ""; position: absolute; inset: 0;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='1' height='1' fill='%23ffffff08'/%3E%3C/svg%3E"); }
+
+  /* ---------- Pílula (Dynamic Island) ---------- */
+  #pill { position: absolute; top: 12px; left: 50%; transform: translateX(-50%) scale(.6);
+    height: 46px; min-width: 250px; padding: 0 16px 0 8px; border-radius: 23px;
+    background: rgba(4,6,10,.96); display: flex; align-items: center; gap: 10px; cursor: pointer;
+    box-shadow: 0 0 0 1px rgba(var(--accent),.22), 0 6px 24px rgba(0,0,0,.55), 0 0 26px rgba(var(--accent),.18);
+    opacity: 0; pointer-events: none;
+    transition: transform .42s cubic-bezier(.2,1.3,.4,1), opacity .25s, min-width .4s, box-shadow .4s; }
+  body.mode-pill #pill { opacity: 1; transform: translateX(-50%) scale(1); pointer-events: auto; }
+  #pill:hover { box-shadow: 0 0 0 1px rgba(var(--accent),.45), 0 6px 24px rgba(0,0,0,.55), 0 0 34px rgba(var(--accent),.3); }
+  #pill canvas { width: 32px; height: 32px; flex: none; }
+  #pill .txt { display: flex; flex-direction: column; line-height: 1.1; flex: 1; min-width: 0; }
+  #pill .name { font-size: 13px; font-weight: 600; letter-spacing: .04em; }
+  #pill .sub { font-size: 11px; color: rgba(var(--accent),.95); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; }
+  #pill .bars { display: flex; gap: 3px; align-items: center; height: 18px; }
+  #pill .bars i { display: block; width: 3px; height: 4px; border-radius: 2px; background: rgb(var(--accent)); transition: height .08s; }
+
+  /* ---------- Painel expandido ---------- */
+  #panel { position: absolute; inset: 0; border-radius: 26px; overflow: hidden;
+    background: radial-gradient(120% 90% at 50% 40%, rgba(10,16,26,.97) 0%, rgba(3,5,9,.98) 70%);
+    box-shadow: 0 0 0 1px rgba(var(--accent),.18), 0 20px 60px rgba(0,0,0,.6);
+    opacity: 0; transform: scale(.92) translateY(-14px); pointer-events: none;
+    transition: opacity .3s, transform .45s cubic-bezier(.2,1.2,.4,1); }
+  body.preview #panel { inset: auto; top: 72px; left: 50%; width: min(560px, 94vw); height: min(640px, calc(100vh - 150px));
+    transform: translateX(-50%) scale(.92) translateY(-14px); }
+  body.mode-expanded #panel { opacity: 1; transform: none; pointer-events: auto; }
+  body.preview.mode-expanded #panel { transform: translateX(-50%); }
+  #orb { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .win-btns { position: absolute; top: 14px; right: 14px; display: flex; gap: 8px; z-index: 3; }
+  .win-btns button { width: 28px; height: 28px; border-radius: 14px; border: 1px solid rgba(var(--accent),.3);
+    background: rgba(var(--accent),.06); color: rgba(var(--accent),1); font-size: 14px; cursor: pointer; line-height: 1; }
+  .win-btns button:hover { background: rgba(var(--accent),.18); }
+  .drag { position: absolute; top: 0; left: 0; right: 90px; height: 44px; z-index: 2; }
+  .period { position: absolute; top: 20px; left: 22px; font-size: 10px; letter-spacing: .3em; text-transform: uppercase;
+    color: rgba(var(--accent),.7); z-index: 3; }
+  #status { position: absolute; left: 0; right: 0; bottom: 92px; text-align: center; font-family: Consolas, "Courier New", monospace;
+    font-size: 12px; letter-spacing: .6em; padding-left: .6em; color: rgb(var(--accent)); text-shadow: 0 0 12px rgba(var(--accent),.8); }
+  #transcript { position: absolute; left: 22px; right: 22px; bottom: 26px; min-height: 48px; border-radius: 24px;
+    border: 1px solid rgba(var(--accent),.45); background: rgba(var(--accent),.05); display: flex; align-items: center; gap: 12px;
+    padding: 10px 18px 10px 10px; box-shadow: 0 0 22px rgba(var(--accent),.12) inset; }
+  #transcript .chip { flex: none; font-size: 10px; letter-spacing: .18em; font-weight: 600; color: rgb(var(--accent));
+    padding: 4px 9px; border-radius: 12px; background: rgba(var(--accent),.12); }
+  #transcript .chip::before { content: "●"; margin-right: 5px; font-size: 8px; vertical-align: 1px; }
+  #transcript .text { font-size: 14.5px; line-height: 1.35; color: #eef5ff; }
+  #transcript { cursor: text; }
+  #tInput { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: #eef5ff; font: inherit; font-size: 15px; }
+  #tInput::placeholder { color: rgba(var(--accent),.6); }
+  #transcript.digitando .text { display: none; }
+  #transcript .text .caret { display: inline-block; width: 7px; height: 15px; margin-left: 2px; vertical-align: -2px;
+    background: rgb(var(--accent)); animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* ---------- Controles da prévia ---------- */
+  /* Prévia: esfera em tela cheia + botão de configurações */
+  body.preview #panel { inset: 0; width: auto; height: auto; top: 0; left: 0; border-radius: 0; box-shadow: none;
+    background: radial-gradient(90% 80% at 50% 45%, #0a111c 0%, #03050a 75%); transform: none; }
+  body.preview.mode-expanded #panel { transform: none; }
+  body.preview .win-btns, body.preview .drag { display: none; }
+  .period { display: none !important; }
+  body.preview #orb { cursor: pointer; }
+  body.preview #transcript { left: 50%; right: auto; transform: translateX(-50%); width: min(720px, calc(100vw - 40px)); }
+  #cfgBtn { display: none; }
+  body.preview #cfgBtn { display: grid; place-items: center; position: absolute; top: 14px; right: 16px; z-index: 12;
+    width: 38px; height: 38px; border-radius: 19px; cursor: pointer; color: rgb(var(--accent));
+    background: rgba(var(--accent),.08); border: 1px solid rgba(var(--accent),.4); transition: transform .3s, background .2s; }
+  body.preview #cfgBtn:hover { background: rgba(var(--accent),.18); }
+  body.cfg-open #cfgBtn { transform: rotate(60deg); }
+  #cfg { position: absolute; top: 62px; right: 16px; z-index: 11; width: min(320px, calc(100vw - 32px)); max-height: calc(100vh - 80px);
+    overflow: auto; background: rgba(8,12,20,.94); border: 1px solid rgba(var(--accent),.25); border-radius: 16px; padding: 14px;
+    backdrop-filter: blur(10px); box-shadow: 0 16px 40px rgba(0,0,0,.5);
+    opacity: 0; transform: translateY(-8px) scale(.98); pointer-events: none; transition: opacity .2s, transform .25s; }
+  body.cfg-open #cfg { opacity: 1; transform: none; pointer-events: auto; }
+  #cfg h3 { font-size: 11px; font-weight: 600; letter-spacing: .12em; color: rgba(var(--accent),.9); margin: 4px 0 8px; }
+  #demo { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+  #demo button, #demo select { background: #141c29; color: #dbe7ff; border: 1px solid #ffffff1c; border-radius: 9px;
+    padding: 9px 11px; font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+  #demo button:hover { border-color: rgba(var(--accent),.6); }
+  #demo [hidden] { display: none !important; }
+  #demo label { font-size: 12.5px; color: #9fb0c8; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  #demo input[type=range] { width: 150px; accent-color: rgb(var(--accent)); }
+  #vozLista { display: flex; flex-direction: column; gap: 6px; }
+  #vozLista button { display: flex; align-items: center; gap: 10px; width: 100%; background: #141c29; color: #dbe7ff;
+    border: 1px solid #ffffff1c; border-radius: 9px; padding: 8px 10px; font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+  #vozLista button:hover, #vozLista button.on { border-color: rgba(var(--accent),.7); background: rgba(var(--accent),.12); }
+  #vozLista small { display: block; color: #8fa1ba; font-size: 11.5px; }
+  #vozLista .play { flex: none; width: 26px; height: 26px; border-radius: 13px; display: grid; place-items: center;
+    background: rgba(var(--accent),.18); color: rgb(var(--accent)); font-size: 11px; }
+  #why { font-size: 12px; color: #a9b8cf; line-height: 1.45; }
+</style>
+</head>
+<body class="mode-hidden">
+  <div id="pill" title="Clique para expandir">
+    <canvas id="mini" width="64" height="64"></canvas>
+    <div class="txt"><span class="name">Jarvis</span><span class="sub" id="pillSub">Ouvindo…</span></div>
+    <div class="bars" id="bars"><i></i><i></i><i></i><i></i><i></i></div>
+  </div>
+
+  <div id="panel">
+    <div class="drag" id="drag"></div>
+    <div class="period" id="period">Azul</div>
+    <div class="win-btns">
+      <button id="btnCollapse" title="Recolher">–</button>
+      <button id="btnClose" title="Fechar">×</button>
+    </div>
+    <canvas id="orb"></canvas>
+    <div id="status">OUVINDO</div>
+    <div id="transcript"><span class="chip" id="who">VOCÊ</span><span class="text" id="tText">Diga “Ei Jarvis” ou “Bom dia Jarvis”…</span><input id="tInput" type="text" autocomplete="off" placeholder="Digite para o Jarvis e aperte Enter" hidden></div>
+  </div>
+
+
+  <div id="audioMsg" style="display:none;position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:20;max-width:90vw;background:#3a1d12;color:#ffd9c2;border:1px solid #ff9f5a66;border-radius:10px;padding:8px 12px;font-size:13px"></div>
+
+  <button id="cfgBtn" title="Configurações" aria-label="Configurações"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+  <div id="cfg">
+  <h3>CONFIGURAÇÕES</h3>
+  <div id="demo">
+    <button id="dWake">Simular “Ei Jarvis” (ou clique na esfera)</button>
+    <button id="dToggle">Alternar: pílula no topo / tela cheia</button>
+    <select id="dTheme">
+      <option value="fixo">Tema: azul fixo</option>
+      <option value="dinamico">Tema: dinâmico (hora atual)</option>
+      <option value="hora">Tema: dinâmico (escolher hora)</option>
+    </select>
+    <select id="dVoice" title="Voz do Jarvis" hidden><option value="">Voz: carregando…</option></select>
+    <label hidden>Tom <input type="range" id="dPitch" min="0.5" max="1.5" step="0.05" value="0.85"></label>
+    <label hidden>Velocidade <input type="range" id="dRate" min="0.7" max="1.4" step="0.05" value="1.05"></label>
+    <button id="dSay">Testar voz</button>
+    <label id="dHourWrap" style="display:none">Hora <input type="range" id="dHour" min="0" max="23.75" step="0.25" value="9"><span id="dHourLbl">09:00</span></label>
+  </div>
+  <div id="vozes" hidden>
+    <h3>COMPARAR VOZES</h3>
+    <div id="vozLista"></div>
+  </div>
+  <div id="why" hidden></div>
+  </div>
+
+<script>
+/* =====================================================================
+   Paleta por período do dia (psicologia das cores + ritmo circadiano)
+   ===================================================================== */
+const FIXED_BLUE = "#38A0FF";
+const PALETTE = [
+  { id: "amanhecer", nome: "Amanhecer", de: 5,  ate: 8,  cor: "#FFC861", energia: 0.70,
+    porque: "Dourado suave: otimismo e despertar gradual, sem agredir os olhos logo cedo." },
+  { id: "manha",     nome: "Manhã",     de: 8,  ate: 12, cor: "#38A0FF", energia: 1.00,
+    porque: "Azul vivo: foco, clareza e confiança. É o pico de atenção do dia." },
+  { id: "almoco",    nome: "Meio-dia",  de: 12, ate: 14, cor: "#2FE0C0", energia: 0.80,
+    porque: "Verde-água: equilíbrio e descanso visual na pausa do almoço." },
+  { id: "tarde",     nome: "Tarde",     de: 14, ate: 18, cor: "#4C7DFF", energia: 0.95,
+    porque: "Azul-cobalto: sustenta a concentração na queda natural de energia da tarde." },
+  { id: "noite",     nome: "Noite",     de: 18, ate: 22, cor: "#9B7BFF", energia: 0.65,
+    porque: "Violeta: transição para o relaxamento, ligado a calma e criatividade." },
+  { id: "madrugada", nome: "Madrugada", de: 22, ate: 5,  cor: "#FF9F5A", energia: 0.45,
+    porque: "Âmbar quente e pouco brilho: menos luz azul, que atrapalha a melatonina e o sono." },
+];
+function hexToRgb(h) { h = h.replace("#", ""); return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16)); }
+function periodFor(hour) {
+  return PALETTE.find(p => p.de < p.ate ? hour >= p.de && hour < p.ate : hour >= p.de || hour < p.ate);
+}
+// Cor e energia com transição suave entre períodos (30 min de mistura antes da troca)
+function themeFor(hour) {
+  const cur = periodFor(hour);
+  const next = periodFor((cur.ate) % 24);
+  let toEnd = (cur.ate - hour + 24) % 24;
+  const mix = toEnd < 0.5 ? 1 - toEnd / 0.5 : 0;
+  const a = hexToRgb(cur.cor), b = hexToRgb(next.cor);
+  return { rgb: a.map((v, i) => Math.round(v + (b[i] - v) * mix)), energia: cur.energia + (next.energia - cur.energia) * mix, periodo: cur };
+}
+
+/* =====================================================================
+   Estado
+   ===================================================================== */
+const S = {
+  mode: "hidden", status: "aguardando", level: 0, levelSmooth: 0,
+  accent: hexToRgb(FIXED_BLUE), target: hexToRgb(FIXED_BLUE), energy: 1, targetEnergy: 1,
+  theme: { modo: "fixo", cor_fixa: FIXED_BLUE, hora: null }, periodName: "Azul",
+};
+const STATUS_TXT = { aguardando: "AGUARDANDO", ouvindo: "OUVINDO", processando: "PROCESSANDO", falando: "RESPONDENDO" };
+const PILL_TXT = { aguardando: "Pronto", ouvindo: "Ouvindo…", processando: "Pensando…", falando: "Respondendo" };
+
+function applyTheme() {
+  const t = S.theme;
+  if (t.modo === "fixo") {
+    S.target = hexToRgb(t.cor_fixa || FIXED_BLUE); S.targetEnergy = 1; S.periodName = "Azul · fixo";
+    renderWhy(null);
+  } else {
+    const now = new Date();
+    const h = t.hora != null ? t.hora : now.getHours() + now.getMinutes() / 60;
+    const th = themeFor(h);
+    S.target = th.rgb; S.targetEnergy = th.energia; S.periodName = th.periodo.nome + " · dinâmico";
+    renderWhy(th.periodo);
+  }
+  document.getElementById("period").textContent = S.periodName;
+}
+function renderWhy(active) {
+  const el = document.getElementById("why");
+  el.innerHTML = "" +
+    PALETTE.map(p => `<div style="display:flex;gap:8px;margin:5px 0;${active && active.id === p.id ? "" : "opacity:.55"}">
+      <span style="flex:none;width:10px;height:10px;border-radius:5px;margin-top:3px;background:${p.cor};box-shadow:0 0 8px ${p.cor}"></span>
+      <span><b style="color:${p.cor}">${p.nome}</b> ${String(p.de).padStart(2, "0")}h–${String(p.ate).padStart(2, "0")}h<br>${p.porque}</span></div>`).join("") +
+    (active ? "" : "<div style='margin-top:6px;opacity:.8'>Modo atual: azul fixo (padrão).</div>");
+}
+
+/* =====================================================================
+   Esfera de partículas
+   ===================================================================== */
+function makeSphere(n, nodes, k) {
+  const pts = [], ga = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (i / (n - 1)) * 2, r = Math.sqrt(1 - y * y), th = ga * i;
+    const inner = Math.random() < 0.38 ? 0.25 + Math.random() * 0.7 : 0.97 + Math.random() * 0.06;
+    pts.push({ x: Math.cos(th) * r, y, z: Math.sin(th) * r, s: Math.random(), ph: Math.random() * 6.283, inner });
+  }
+  // arestas entre vizinhos próximos (apenas pontos da superfície)
+  const surf = pts.map((p, i) => i).filter(i => pts[i].inner > 0.9).filter((_, j) => j % Math.max(1, Math.round(n / nodes)) === 0);
+  const edges = new Set();
+  for (const a of surf) {
+    const d = surf.filter(b => b !== a).map(b => {
+      const P = pts[a], Q = pts[b]; return [b, (P.x - Q.x) ** 2 + (P.y - Q.y) ** 2 + (P.z - Q.z) ** 2];
+    }).sort((u, v) => u[1] - v[1]).slice(0, k);
+    for (const [b] of d) edges.add(a < b ? a + "," + b : b + "," + a);
+  }
+  return { pts, edges: [...edges].map(e => e.split(",").map(Number)), px: new Float32Array(n * 3) };
+}
+const big = makeSphere(1150, 340, 3);
+const small = makeSphere(160, 60, 2);
+
+function drawOrb(ctx, w, h, t, sph, o) {
+  const [r, g, b] = S.accent.map(Math.round), E = S.energy, L = S.levelSmooth;
+  const col = a => `rgba(${r},${g},${b},${a})`;
+  const cx = w / 2, cy = o.cy ?? h / 2, R = o.R;
+  ctx.clearRect(0, 0, w, h);
+  ctx.globalCompositeOperation = "lighter";
+
+  // halo
+  let gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 1.6);
+  gr.addColorStop(0, col(0.22 * E)); gr.addColorStop(0.6, col(0.07 * E)); gr.addColorStop(1, col(0));
+  ctx.fillStyle = gr; ctx.fillRect(0, 0, w, h);
+
+  // projeção 3D
+  const ry = t * 0.16 * (0.5 + E * 0.5), rx = 0.38 + Math.sin(t * 0.21) * 0.12;
+  const cY = Math.cos(ry), sY = Math.sin(ry), cX = Math.cos(rx), sX = Math.sin(rx);
+  const P = sph.px, pts = sph.pts;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    const d = (1 + 0.06 * Math.sin(p.y * 4 + t * 0.9) + 0.05 * Math.sin(p.x * 5 - t * 0.7) + 0.045 * Math.cos(p.z * 6 + t * 1.1)
+      + L * 0.22 * Math.sin(p.ph + t * 7)) * p.inner * R;
+    let x = p.x * d, y = p.y * d, z = p.z * d;
+    let x1 = x * cY - z * sY, z1 = x * sY + z * cY;
+    let y1 = y * cX - z1 * sX, z2 = y * sX + z1 * cX;
+    const f = 1 / (1 + z2 / (R * 4.5));
+    P[i * 3] = cx + x1 * f; P[i * 3 + 1] = cy + y1 * f; P[i * 3 + 2] = (1 - z2 / R) * 0.5; // profundidade 0..1 (1 = frente)
+  }
+  // arestas
+  if (o.edges) {
+    ctx.lineWidth = o.lw || 0.6;
+    for (const [lo, hi, a] of [[0, .45, .10], [.45, .75, .2], [.75, 2, .36]]) {
+      ctx.beginPath();
+      for (const [i, j] of sph.edges) {
+        const dz = (P[i * 3 + 2] + P[j * 3 + 2]) / 2; if (dz < lo || dz >= hi) continue;
+        ctx.moveTo(P[i * 3], P[i * 3 + 1]); ctx.lineTo(P[j * 3], P[j * 3 + 1]);
+      }
+      ctx.strokeStyle = col(a * (0.6 + 0.4 * E)); ctx.stroke();
+    }
+  }
+  // pontos
+  for (let i = 0; i < pts.length; i++) {
+    const dz = Math.max(0, Math.min(1, P[i * 3 + 2])), s = (o.ps || 1) * (0.7 + 1.9 * dz * (0.4 + pts[i].s));
+    const tw = 0.65 + 0.35 * Math.sin(t * 2 + pts[i].ph * 3);
+    ctx.fillStyle = dz > 0.8 && pts[i].s > 0.85 ? `rgba(230,245,255,${0.8 * tw})` : col(Math.min(1, (0.35 + 0.8 * dz) * tw));
+    ctx.fillRect(P[i * 3] - s / 2, P[i * 3 + 1] - s / 2, s, s);
+  }
+  // núcleo brilhante
+  const cr = R * (0.5 + 0.05 * Math.sin(t * 2.2) + L * 0.35);
+  gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, cr);
+  const wr = Math.round(r + (255 - r) * 0.75), wg = Math.round(g + (255 - g) * 0.75), wb = Math.round(b + (255 - b) * 0.75);
+  gr.addColorStop(0, `rgba(${wr},${wg},${wb},${0.95 * (0.55 + 0.45 * E)})`);
+  gr.addColorStop(0.22, col(0.65 * (0.5 + 0.5 * E))); gr.addColorStop(0.55, col(0.16)); gr.addColorStop(1, col(0));
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(cx, cy, cr, 0, 6.283); ctx.fill();
+
+  if (!o.rings) { ctx.globalCompositeOperation = "source-over"; return; }
+  // contornos orgânicos
+  ctx.lineWidth = 1;
+  for (let k = 0; k < 4; k++) {
+    ctx.beginPath();
+    for (let a = 0; a <= 6.3; a += 0.05) {
+      const rr = R * (1.03 + k * 0.035 + 0.035 * Math.sin(a * 3 + t * (0.6 + k * 0.2) + k) + 0.025 * Math.sin(a * 7 - t * 0.9 + k * 2) + L * 0.08 * Math.sin(a * 11 + t * 9));
+      const X = cx + Math.cos(a) * rr, Y = cy + Math.sin(a) * rr * 0.97;
+      a === 0 ? ctx.moveTo(X, Y) : ctx.lineTo(X, Y);
+    }
+    ctx.strokeStyle = col(0.22 - k * 0.04); ctx.stroke();
+  }
+  // anel de marcações (reage à voz)
+  const N = 160, Rt = R * 1.27;
+  ctx.lineWidth = 1.1; ctx.beginPath();
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * 6.283 + t * 0.03;
+    const vis = Math.sin(a * 2 + t * 0.25) + Math.sin(a * 5 - t * 0.4) * 0.6;
+    if (vis < -0.35) continue;
+    const len = R * (0.025 + 0.05 * (0.5 + 0.5 * Math.sin(i * 0.9 + t * 2.4)) * (0.35 + L * 2.2 + 0.25 * E));
+    ctx.moveTo(cx + Math.cos(a) * Rt, cy + Math.sin(a) * Rt);
+    ctx.lineTo(cx + Math.cos(a) * (Rt + len), cy + Math.sin(a) * (Rt + len));
+  }
+  ctx.strokeStyle = col(0.5); ctx.stroke();
+  // arcos externos
+  ctx.lineWidth = 1.2;
+  for (const [rad, sp, len, a0] of [[1.42, 0.12, 1.3, 0], [1.42, 0.12, 0.7, 3.4], [1.5, -0.08, 0.9, 1.8], [1.36, 0.2, 0.5, 4.6]]) {
+    ctx.beginPath(); ctx.arc(cx, cy, R * rad, a0 + t * sp, a0 + t * sp + len); ctx.strokeStyle = col(0.3); ctx.stroke();
+  }
+  ctx.globalCompositeOperation = "source-over";
+}
+
+/* =====================================================================
+   Loop de animação
+   ===================================================================== */
+const orb = document.getElementById("orb"), octx = orb.getContext("2d");
+const mini = document.getElementById("mini"), mctx = mini.getContext("2d");
+const bars = [...document.querySelectorAll("#bars i")];
+let t0 = performance.now(), demoT = 0, ultimoQuadro = 0;
+function frame(now) {
+  /* limita a ~30 quadros/s e para quando oculto: alivia a CPU enquanto ele pensa e fala */
+  if (document.hidden || now - ultimoQuadro < 32) { requestAnimationFrame(frame); return; }
+  ultimoQuadro = now;
+  const t = (now - t0) / 1000;
+  for (let i = 0; i < 3; i++) S.accent[i] += (S.target[i] - S.accent[i]) * 0.04;
+  S.energy += (S.targetEnergy - S.energy) * 0.04;
+  document.documentElement.style.setProperty("--accent", S.accent.map(Math.round).join(","));
+  if (S.demoLevel) S.level = S.demoLevel(t);
+  S.levelSmooth += (S.level - S.levelSmooth) * 0.25;
+
+  if (S.mode === "expanded") {
+    const dpr = window.devicePixelRatio || 1, w = orb.clientWidth, h = orb.clientHeight;
+    if (orb.width !== Math.round(w * dpr)) { orb.width = Math.round(w * dpr); orb.height = Math.round(h * dpr); }
+    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (w > 200 && h > 260) drawOrb(octx, w, h, t, big, { R: Math.min(w, h - 120) * 0.30, cy: (h - 110) / 2 + 22, edges: true, rings: true });
+  }
+  if (S.mode === "pill") {
+    drawOrb(mctx, 64, 64, t, small, { R: 21, edges: true, ps: 1.4, lw: 0.8 });
+    bars.forEach((el, i) => {
+      const v = S.status === "ouvindo" || S.status === "falando"
+        ? 4 + 14 * Math.min(1, S.levelSmooth * (1.2 + 0.6 * Math.sin(t * 9 + i * 1.7)) + 0.12 * (1 + Math.sin(t * 5 + i)))
+        : 4 + 3 * (1 + Math.sin(t * 2 + i * 0.8));
+      el.style.height = v + "px";
+    });
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* =====================================================================
+   API pública (chamada pelo Python)
+   ===================================================================== */
+let bridge = null;
+function send(cmd) { if (bridge) bridge.command(cmd); }
+window.jarvis = {
+  setMode(m) { S.mode = m; document.body.classList.remove("mode-hidden", "mode-pill", "mode-expanded"); document.body.classList.add("mode-" + m); },
+  setStatus(s) {
+    S.status = s;
+    document.getElementById("status").textContent = STATUS_TXT[s] || s.toUpperCase();
+    document.getElementById("pillSub").textContent = PILL_TXT[s] || s;
+  },
+  setTranscript(text, who, typing) {
+    document.getElementById("who").textContent = who === "jarvis" ? "JARVIS" : "VOCÊ";
+    const el = document.getElementById("tText");
+    el.textContent = text; if (typing) el.insertAdjacentHTML("beforeend", "<span class='caret'></span>");
+    if (text && S.mode === "pill") document.getElementById("pillSub").textContent = text;
+  },
+  setNoMic(on) {
+    S.semMic = on;
+    if (on) { abrirDigitacao("Sem microfone: digite para o Jarvis e aperte Enter"); document.getElementById("pillSub").textContent = "Sem microfone · clique para digitar"; }
+    else fecharDigitacao();
+  },
+  setLevel(v) { S.level = Math.max(0, Math.min(1, v)); },
+  setTheme(cfg) { S.theme = Object.assign({}, S.theme, cfg); applyTheme(); },
+};
+applyTheme();
+setInterval(applyTheme, 60 * 1000); // reavalia o período a cada minuto
+
+document.getElementById("pill").onclick = () => bridge ? send("expand") : jarvis.setMode("expanded");
+
+/* ---------- Digitar em vez de falar (clique na barra de transcrição) ---------- */
+const tBar = document.getElementById("transcript"), tInput = document.getElementById("tInput");
+function abrirDigitacao(ph) {
+  tBar.classList.add("digitando"); tInput.hidden = false;
+  if (ph) tInput.placeholder = ph;
+  setTimeout(() => tInput.focus(), 30);
+}
+function fecharDigitacao() { tBar.classList.remove("digitando"); tInput.hidden = true; tInput.value = ""; }
+tBar.addEventListener("click", e => { e.stopPropagation(); if (tInput.hidden) abrirDigitacao(); });
+tInput.addEventListener("keydown", e => {
+  if (e.key === "Escape") { if (!S.semMic) fecharDigitacao(); return; }
+  if (e.key !== "Enter" || !tInput.value.trim()) return;
+  const txt = tInput.value.trim(); tInput.value = "";
+  fecharDigitacao();
+  jarvis.setTranscript(txt, "voce");
+  if (bridge) send("texto:" + txt);
+  else if (window.demoTexto) window.demoTexto(txt);
+});
+document.getElementById("btnCollapse").onclick = () => bridge ? send("collapse") : jarvis.setMode("pill");
+document.getElementById("btnClose").onclick = () => bridge ? send("close") : jarvis.setMode("hidden");
+document.getElementById("drag").onmousedown = () => send("drag");
+
+/* ---------- Integração com o app desktop (Qt WebChannel) ---------- */
+if (window.qt && qt.webChannelTransport) {
+  const s = document.createElement("script");
+  s.src = "qrc:///qtwebchannel/qwebchannel.js";
+  s.onload = () => new QWebChannel(qt.webChannelTransport, ch => { bridge = ch.objects.bridge; send("ready"); });
+  document.head.appendChild(s);
+} else {
+  /* ---------- Modo prévia no navegador ---------- */
+  document.body.classList.add("preview");
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  async function type(text, who) { for (let i = 1; i <= text.length; i++) { jarvis.setTranscript(text.slice(0, i), who, true); await sleep(38); } jarvis.setTranscript(text, who); }
+  /* ---------- Voz (Web Speech API, vozes instaladas no seu sistema/navegador) ---------- */
+  const synth = window.speechSynthesis;
+  /* Falas pré-gravadas com a voz Piper do app (preenchidas no build da prévia) */
+  const CLIPS = window.JARVIS_CLIPS || {};
+  let actx = null, analyser = null;
+  const buffers = {};
+  function unlockAudio() {
+    try {
+      if (!actx) { actx = new (window.AudioContext || window.webkitAudioContext)(); analyser = actx.createAnalyser(); analyser.fftSize = 512; analyser.connect(actx.destination); }
+      if (actx.state === "suspended") actx.resume();
+    } catch (e) { actx = null; }
+  }
+  let tocando = null; // fonte de áudio atual (para parar ao tocar outra)
+  function pararAudio() {
+    if (tocando) { try { tocando.stop ? tocando.stop() : (tocando.pause(), tocando.onended && tocando.onended()); } catch (e) {} tocando = null; }
+    if (synth) synth.cancel();
+  }
+  function audioErro(e) {
+    console.warn("[jarvis] áudio bloqueado:", e);
+    const el = document.getElementById("audioMsg");
+    el.textContent = "O navegador bloqueou o som aqui (" + (e && e.name || "erro") + "). Abra o arquivo preview.html da pasta do Jarvis no Edge ou Chrome.";
+    el.style.display = "block";
+  }
+  async function playClip(text) {
+    if (!buffers[text]) {
+      const b64 = CLIPS[text].split(",")[1], bin = atob(b64), u8 = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      buffers[text] = await actx.decodeAudioData(u8.buffer);
+    }
+    return new Promise(res => {
+      pararAudio();
+      const src = actx.createBufferSource(); src.buffer = buffers[text]; src.connect(analyser); tocando = src;
+      const data = new Uint8Array(analyser.fftSize);
+      S.demoLevel = () => { analyser.getByteTimeDomainData(data); let sum = 0; for (const v of data) sum += (v - 128) ** 2; return Math.min(1, Math.sqrt(sum / data.length) / 128 * 4); };
+      src.onended = () => { if (!tocando || tocando === src) { S.demoLevel = null; S.level = 0; tocando = null; } res(); };
+      src.start();
+    });
+  }
+  const vSel = document.getElementById("dVoice");
+  let voices = [];
+  const MALE = /daniel|antonio|ant[oô]nio|fabio|f[aá]bio|julio|j[uú]lio|ricardo|donato|humberto|valerio|nicolau|male|masculin/i;
+  function loadVoices() {
+    if (!synth) { vSel.innerHTML = "<option>Voz indisponível neste navegador</option>"; return; }
+    const all = synth.getVoices();
+    const pt = all.filter(v => /^pt/i.test(v.lang)).sort((a, b) => (/BR/i.test(b.lang) - /BR/i.test(a.lang)) || (MALE.test(b.name) - MALE.test(a.name)));
+    voices = pt.length ? pt : all;
+    const piperOpt = Object.keys(CLIPS).length ? "<option value='piper'>Voz: Piper (igual ao app)</option>" : "";
+    if (!voices.length) { vSel.innerHTML = piperOpt + "<option value=''>Voz: padrão do sistema</option>"; return; }
+    const prev = vSel.value;
+    vSel.innerHTML = piperOpt + voices.map((v, i) => `<option value="${i}">Voz: ${v.name.replace(/</g, "")} (${v.lang})${MALE.test(v.name) ? " ♂" : ""}</option>`).join("");
+    if (prev) vSel.value = prev; else if (piperOpt) vSel.value = "piper";
+  }
+  loadVoices();
+  if (synth) synth.onvoiceschanged = loadVoices;
+  function speak(text) {
+    if (vSel.value === "piper" && CLIPS[text]) {
+      const viaElement = () => new Promise(res => {
+        pararAudio();
+        const a = new Audio(CLIPS[text]); tocando = a;
+        S.demoLevel = t => 0.18 + 0.3 * Math.abs(Math.sin(t * 9)) * Math.abs(Math.sin(t * 2.3));
+        const done = () => { S.demoLevel = null; S.level = 0; res(); };
+        a.onended = done;
+        a.play().catch(e => { audioErro(e); done(); });
+      });
+      if (actx && actx.state === "running") return playClip(text).catch(e => { audioErro(e); return viaElement(); });
+      return viaElement();
+    }
+    return new Promise(res => {
+      if (!synth) { setTimeout(res, 900 + text.length * 55); return; }
+      synth.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      if (voices.length) { u.voice = voices[+vSel.value || 0]; u.lang = u.voice.lang; } else u.lang = "pt-BR";
+      u.pitch = +document.getElementById("dPitch").value; u.rate = +document.getElementById("dRate").value;
+      let pulse = 0;
+      u.onboundary = () => { pulse = performance.now(); };
+      S.demoLevel = t => { const k = Math.max(0, 1 - (performance.now() - pulse) / 260); return 0.18 + 0.25 * Math.abs(Math.sin(t * 9)) + 0.35 * k; };
+      const done = () => { S.demoLevel = null; S.level = 0; clearTimeout(guard); res(); };
+      const guard = setTimeout(done, 2500 + text.length * 120);
+      u.onend = done; u.onerror = done;
+      synth.speak(u);
+    });
+  }
+  /* Comparação de vozes (amostras geradas no PC; só aparecem se embutidas no build da prévia) */
+  const VOZES = window.JARVIS_VOZES || [];
+  if (VOZES.length) {
+    document.getElementById("vozes").hidden = false;
+    const lista = document.getElementById("vozLista");
+    let tocandoVoz = null;
+    lista.innerHTML = VOZES.map((v, i) => `<button data-i="${i}"><span class="play">▶</span><span>${v.nome}<small>${v.desc}</small></span></button>`).join("");
+    lista.onclick = async e => {
+      const btn = e.target.closest("button"); if (!btn) return;
+      unlockAudio();
+      const v = VOZES[+btn.dataset.i];
+      lista.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === btn));
+      tocandoVoz = btn;
+      CLIPS["__voz" + btn.dataset.i] = v.audio;
+      if (S.mode === "hidden") jarvis.setMode("expanded");
+      jarvis.setStatus("falando"); jarvis.setTranscript(v.frase, "jarvis");
+      const prev = vSel.value; vSel.value = "piper";
+      const key = "__voz" + btn.dataset.i;
+      if (actx && actx.state === "running") await playClip(key).catch(audioErro);
+      else await new Promise(res => { pararAudio(); const a = new Audio(v.audio); tocando = a; a.onended = res; a.play().catch(e => { audioErro(e); res(); }); });
+      if (!btn.classList.contains("on") || tocandoVoz !== btn) return;
+      vSel.value = prev; S.demoLevel = null; S.level = 0;
+      jarvis.setStatus("aguardando");
+    };
+  }
+  document.getElementById("dSay").onclick = async () => {
+    unlockAudio();
+    if (S.mode === "hidden") jarvis.setMode("pill");
+    jarvis.setStatus("falando"); jarvis.setTranscript("Às suas ordens, senhor. Todos os sistemas operacionais.", "jarvis");
+    await speak("Às suas ordens, senhor. Todos os sistemas operacionais.");
+    jarvis.setStatus("aguardando");
+  };
+  let running = false;
+  async function demo() {
+    unlockAudio();
+    if (running) return; running = true;
+    if (S.mode === "hidden") jarvis.setMode("pill");
+    jarvis.setStatus("ouvindo"); jarvis.setTranscript("Ei Jarvis", "voce");
+    S.demoLevel = t => 0.25 + 0.35 * Math.abs(Math.sin(t * 6)) * Math.abs(Math.sin(t * 1.7));
+    await sleep(700);
+    jarvis.setStatus("falando"); jarvis.setTranscript("Pois não?", "jarvis");
+    await speak("Pois não?");
+    jarvis.setStatus("ouvindo");
+    S.demoLevel = t => 0.25 + 0.35 * Math.abs(Math.sin(t * 6)) * Math.abs(Math.sin(t * 1.7));
+    await type("Abre o meu calendário de hoje", "voce");
+    S.demoLevel = null; S.level = 0.05; jarvis.setStatus("processando"); await sleep(1100);
+    jarvis.setStatus("falando");
+    const resp = "Claro. Você tem três compromissos hoje; o primeiro é às 10 horas.";
+    await Promise.all([type(resp, "jarvis"), speak(resp)]);
+    S.demoLevel = null; S.level = 0; jarvis.setStatus("aguardando"); running = false;
+  }
+  window.demoTexto = async txt => {
+    jarvis.setStatus("processando"); await sleep(700);
+    jarvis.setStatus("falando");
+    await type("Na prévia eu não tenho cérebro de IA, senhor. No app do PC eu respondo isso de verdade.", "jarvis");
+    jarvis.setStatus("aguardando");
+  };
+  document.getElementById("dWake").onclick = () => { document.body.classList.remove("cfg-open"); demo(); };
+  document.getElementById("cfgBtn").onclick = e => { e.stopPropagation(); document.body.classList.toggle("cfg-open"); };
+  document.getElementById("orb").onclick = () => { if (document.body.classList.contains("cfg-open")) document.body.classList.remove("cfg-open"); else demo(); };
+  document.getElementById("pill").addEventListener("click", () => document.body.classList.remove("cfg-open"));
+  document.getElementById("dToggle").onclick = () => jarvis.setMode(S.mode === "expanded" ? "pill" : "expanded");
+  const sel = document.getElementById("dTheme"), hr = document.getElementById("dHour"), hl = document.getElementById("dHourLbl");
+  const fmt = v => String(Math.floor(v)).padStart(2, "0") + ":" + String(Math.round((v % 1) * 60)).padStart(2, "0");
+  sel.onchange = () => {
+    document.getElementById("dHourWrap").style.display = sel.value === "hora" ? "flex" : "none";
+    jarvis.setTheme(sel.value === "fixo" ? { modo: "fixo", hora: null } : { modo: "dinamico", hora: sel.value === "hora" ? +hr.value : null });
+  };
+  hr.oninput = () => { hl.textContent = fmt(+hr.value); jarvis.setTheme({ modo: "dinamico", hora: +hr.value }); };
+  jarvis.setMode("expanded"); jarvis.setStatus("ouvindo");
+  S.demoLevel = t => 0.12 + 0.12 * Math.abs(Math.sin(t * 2.3));
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+.venv/
+models/
+__pycache__/
+*.pyc
+*.bak*
+preview_audio/
+preview.html
+*.log

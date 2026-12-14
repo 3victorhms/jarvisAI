@@ -1,0 +1,70 @@
+{
+  "tema": {
+    "modo": "fixo",
+    "cor_fixa": "#38A0FF"
+  },
+  "voz": {
+    "modelo": "models/vosk-model-small-pt-0.3",
+    "microfone": null,
+    "frases_saudacao": [
+      "ei",
+      "hei",
+      "hey",
+      "e",
+      "oi",
+      "ola",
+      "olá",
+      "alo",
+      "alô",
+      "fala",
+      "e ai",
+      "e aí",
+      "bom dia",
+      "boa tarde",
+      "boa noite",
+      "ai",
+      "em"
+    ],
+    "apelidos_do_nome": [
+      "jarvis",
+      "jarbas",
+      "jarves",
+      "javis",
+      "jarvi",
+      "jarviz",
+      "ja",
+      "jardins"
+    ],
+    "aceitar_so_o_nome": false,
+    "tempo_escuta_s": 8,
+    "whisper_modelo": "small"
+  },
+  "fala": {
+    "ativada": true,
+    "motor": "piper",
+    "piper_modelo": "models/piper/pt_BR-faber-medium.onnx",
+    "piper_lentidao": 1.0,
+    "volume": 1.0,
+    "saida_audio": null,
+    "velocidade": 185,
+    "resposta_ativacao": "Pois não?"
+  },
+  "janela": {
+    "esconder_apos_s": 10
+  },
+  "cerebro": {
+    "url": "http://127.0.0.1:8000",
+    "modelo": "qwen3.5:2b",
+    "api_key": "",
+    "tempo_limite_s": 90,
+    "comando_servidor": [
+      "C:\\Users\\victo\\OpenJarvis\\src\\.venv\\Scripts\\jarvis.exe",
+      "serve",
+      "--engine",
+      "ollama",
+      "--agent",
+      "simple"
+    ],
+    "cidade": ""
+  }
+}

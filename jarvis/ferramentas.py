@@ -115,3 +115,112 @@ def wikipedia(termo: str) -> str | None:
     except Exception as e:
         print("[ferramentas] wikipédia falhou:", e)
         return None
+
+
+# ---------- contas (sem eval: só números e + - * / ^ %) ----------
+import ast as _ast
+import datetime as _dt
+import operator as _op
+
+_OPS = {_ast.Add: _op.add, _ast.Sub: _op.sub, _ast.Mult: _op.mul, _ast.Div: _op.truediv,
+        _ast.Pow: _op.pow, _ast.Mod: _op.mod, _ast.USub: _op.neg, _ast.UAdd: _op.pos}
+_PALAVRAS_CONTA = [(r"\bmultiplicado por\b|\bvezes\b|\bx\b", "*"), (r"\bdividido por\b|\bsobre\b", "/"),
+                   (r"\bmais\b", "+"), (r"\bmenos\b", "-"), (r"\belevado a\b|\belevado ao\b|\bna potencia\b", "**"),
+                   (r"\bao quadrado\b", "**2"), (r"\bao cubo\b", "**3")]
+
+
+def _calc(no):
+    if isinstance(no, _ast.Expression):
+        return _calc(no.body)
+    if isinstance(no, _ast.Constant) and isinstance(no.value, (int, float)):
+        return no.value
+    if isinstance(no, _ast.BinOp) and type(no.op) in _OPS:
+        a, b = _calc(no.left), _calc(no.right)
+        if isinstance(no.op, _ast.Pow) and abs(b) > 100:
+            raise ValueError("expoente grande demais")
+        return _OPS[type(no.op)](a, b)
+    if isinstance(no, _ast.UnaryOp) and type(no.op) in _OPS:
+        return _OPS[type(no.op)](_calc(no.operand))
+    raise ValueError("expressão não suportada")
+
+
+def _falar_numero(v: float) -> str:
+    if abs(v - round(v)) < 1e-9:
+        return f"{int(round(v)):,}".replace(",", ".")
+    return f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".").rstrip("0").rstrip(",")
+
+
+def conta(expressao: str) -> str | None:
+    """'15 vezes 12', '15*12', '20% de 350', 'raiz de 81'. Devolve a frase ou None."""
+    e = expressao.lower().replace(",", ".").replace("×", "*").replace("÷", "/")
+    m = re.search(r"([\d.]+)\s*(?:%|por cento)\s*de\s*([\d.]+)", e)
+    if m:
+        v = float(m.group(1)) * float(m.group(2)) / 100
+        return f"{m.group(1).replace('.', ',')}% de {m.group(2).replace('.', ',')} é {_falar_numero(v)}."
+    m = re.search(r"raiz(?: quadrada)? de\s*([\d.]+)", e)
+    if m:
+        return f"A raiz quadrada de {m.group(1).replace('.', ',')} é {_falar_numero(float(m.group(1)) ** 0.5)}."
+    for padrao, simbolo in _PALAVRAS_CONTA:
+        e = re.sub(padrao, simbolo, e)
+    e = re.sub(r"[^\d.+\-*/%() ]", " ", e).strip()
+    if not re.search(r"\d", e) or not re.search(r"[+\-*/%]", e):
+        return None
+    try:
+        v = _calc(_ast.parse(e, mode="eval"))
+    except ZeroDivisionError:
+        return "Não dá para dividir por zero, senhor."
+    except Exception:
+        return None
+    return f"Dá {_falar_numero(v)}."
+
+
+# ---------- datas ----------
+_MESES = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto",
+          "setembro", "outubro", "novembro", "dezembro"]
+_DIAS = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"]
+_DIAS_CHAVE = ["segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo"]
+_FERIADOS = {"natal": (12, 25), "ano novo": (1, 1), "reveillon": (12, 31), "tiradentes": (4, 21),
+             "dia do trabalho": (5, 1), "independencia": (9, 7), "sete de setembro": (9, 7),
+             "dia das criancas": (10, 12), "finados": (11, 2), "proclamacao da republica": (11, 15),
+             "dia dos namorados": (6, 12)}
+
+
+def _sem_acento(t: str) -> str:
+    import unicodedata
+    return "".join(ch for ch in unicodedata.normalize("NFD", t.lower()) if unicodedata.category(ch) != "Mn")
+
+
+def _achar_data(t: str, hoje: _dt.date) -> _dt.date | None:
+    t = _sem_acento(t)
+    if "amanha" in t:
+        return hoje + _dt.timedelta(days=1)
+    for nome, (mes, dia) in _FERIADOS.items():
+        if nome in t:
+            d = _dt.date(hoje.year, mes, dia)
+            return d if d >= hoje else _dt.date(hoje.year + 1, mes, dia)
+    m = re.search(r"\b(\d{1,2})(?: de |/)(" + "|".join(_MESES) + r"|\d{1,2})(?:(?: de |/)(\d{4}))?", t)
+    if m:
+        dia = int(m.group(1))
+        mes = _MESES.index(m.group(2)) + 1 if not m.group(2).isdigit() else int(m.group(2))
+        ano = int(m.group(3)) if m.group(3) else hoje.year
+        try:
+            d = _dt.date(ano, mes, dia)
+        except ValueError:
+            return None
+        return d if m.group(3) or d >= hoje else _dt.date(ano + 1, mes, dia)
+    for i, nome in enumerate(_DIAS_CHAVE):
+        if re.search(r"\b" + nome + r"\b", t):
+            return hoje + _dt.timedelta(days=(i - hoje.weekday()) % 7 or 7)
+    return None
+
+
+def datas(pedido: str, hoje: _dt.date | None = None) -> str | None:
+    """'quantos dias faltam para o natal', 'que dia da semana cai 25 de dezembro'."""
+    hoje = hoje or _dt.date.today()
+    d = _achar_data(pedido, hoje)
+    if not d:
+        return None
+    dias = (d - hoje).days
+    quando = f"{d.day} de {_MESES[d.month - 1].replace('marco', 'março')}" + (f" de {d.year}" if d.year != hoje.year else "")
+    falta = "é amanhã" if dias == 1 else "é hoje" if dias == 0 else f"faltam {dias} dias" if dias > 0 else f"foi há {-dias} dias"
+    return f"{quando[0].upper() + quando[1:]} cai numa {_DIAS[d.weekday()]}, e {falta}."

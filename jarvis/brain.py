@@ -19,20 +19,12 @@ import urllib.parse
 import urllib.request
 import webbrowser
 
-from . import ferramentas, roteador
+from . import acoes, ferramentas, roteador
 from .voice import normalizar
 
 DIAS = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"]
 MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto",
          "setembro", "outubro", "novembro", "dezembro"]
-
-APPS = {
-    "bloco de notas": "notepad",
-    "calculadora": "calc",
-    "explorador": "explorer",
-    "navegador": "https://www.google.com",
-    "youtube": "https://www.youtube.com",
-}
 
 # Curta de propósito: o qwen3.5 (modelo híbrido) não reaproveita cache no Ollama e relê o prompt
 # inteiro a cada pergunta (~47 tokens/s nesta CPU), então cada token aqui custa tempo de resposta.
@@ -46,21 +38,6 @@ PERSONA = (
 def saudacao_por_horario() -> str:
     h = dt.datetime.now().hour
     return "Bom dia" if 5 <= h < 12 else "Boa tarde" if h < 18 else "Boa noite"
-
-
-def _abrir(alvo: str):
-    if alvo.startswith("http"):
-        webbrowser.open(alvo)
-    else:
-        subprocess.Popen([alvo])  # alvo vem só da tabela APPS
-
-
-def _achar_app(termo: str) -> tuple[str, str] | None:
-    t = normalizar(termo)
-    for nome, alvo in APPS.items():
-        if normalizar(nome) in t or (t and t in normalizar(nome)):
-            return nome, alvo
-    return None
 
 
 def _limpar(t: str) -> str:
@@ -80,6 +57,7 @@ class Cerebro:
         self.historico: list[dict] = []
         self._ultima = 0.0
         self._lock = threading.Lock()
+        self.timers = acoes.Timers()  # o app liga timers.ao_avisar à voz
 
     # ---------- servidor ----------
     def _req(self, caminho: str, corpo: dict | None = None, timeout: float = 5):
@@ -197,11 +175,24 @@ class Cerebro:
         if f == "data":
             return f"Hoje é {DIAS[agora.weekday()]}, {agora.day} de {MESES[agora.month - 1]}."
         if f == "abrir_app":
-            app = _achar_app(termo)
-            if not app:
-                return f"Ainda não sei abrir {termo or 'isso'}, senhor."
-            _abrir(app[1])
-            return f"Abrindo {app[0]}."
+            return acoes.abrir_app(termo)
+        if f == "spotify":
+            return acoes.spotify(termo, self.cfg.get("spotify_playlists"))
+        if f == "midia":
+            return acoes.midia(e.get("acao") or "", e.get("valor"))
+        if f == "timer":
+            if e.get("acao") == "cancelar":
+                return self.timers.cancelar()
+            minutos = e.get("minutos") or acoes.minutos_no_texto(comando)
+            return self.timers.criar(minutos or 0, termo)
+        if f == "conta":
+            r = ferramentas.conta(e.get("expressao") or comando) or ferramentas.conta(comando)
+            if r:
+                return r
+        if f == "datas":
+            r = ferramentas.datas(termo or comando) or ferramentas.datas(comando)
+            if r:
+                return r
         if f == "pesquisar_web" and termo:
             webbrowser.open("https://www.google.com/search?q=" + urllib.parse.quote_plus(termo))
             return f"Abrindo a pesquisa por {termo} no navegador."

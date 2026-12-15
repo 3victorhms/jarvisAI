@@ -38,8 +38,10 @@ def confere(escolha: dict, caso: dict) -> tuple[bool, str]:
         valor = escolha.get(chave)
         if chave == "moedas" and sorted(valor or []) != sorted(esperado):
             return False, f"moedas {valor} (esperava {esperado})"
-        if chave == "valor" and (valor is None or abs(float(valor) - esperado) > 0.01):
+        if chave in ("valor", "minutos") and (valor is None or abs(float(valor) - esperado) > 0.01):
             return False, f"valor {valor} (esperava {esperado})"
+        if chave == "acao" and valor != esperado:
+            return False, f"acao '{valor}' (esperava '{esperado}')"
         if chave in ("termo", "cidade") and normalizar(esperado) not in normalizar(valor or ""):
             return False, f"{chave} '{valor}' (esperava conter '{esperado}')"
     return True, ""

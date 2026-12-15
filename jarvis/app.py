@@ -125,6 +125,7 @@ class JarvisWindow(QWebEngineView):
 
 class _Resposta(QObject):
     pronta = Signal(str)
+    aviso = Signal(str)  # timers: fala mesmo com a janela escondida
 
 
 class JarvisApp:
@@ -153,6 +154,8 @@ class JarvisApp:
         self.cerebro = brain.Cerebro(self.cfg.get("cerebro"))
         self._resposta = _Resposta()
         self._resposta.pronta.connect(self._falar, Qt.QueuedConnection)
+        self._resposta.aviso.connect(self._avisar, Qt.QueuedConnection)
+        self.cerebro.timers.ao_avisar = self._resposta.aviso.emit
         threading.Thread(target=lambda: (self.cerebro.iniciar_servidor(), self.cerebro.aquecer()), daemon=True).start()
 
         self._criar_bandeja()
@@ -235,6 +238,12 @@ class JarvisApp:
     def ao_silencio(self):
         self.win.js("setStatus", "aguardando")
         self.win.agendar_ocultar()
+
+    def _avisar(self, texto: str):
+        self.win.timer_ocultar.stop()
+        if self.win.modo == "hidden":
+            self.win.set_modo("pill")
+        self._falar(texto)
 
     def _falar(self, texto: str, esperar_comando: bool = False):
         self._esperando_comando = esperar_comando

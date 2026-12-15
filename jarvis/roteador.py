@@ -11,8 +11,9 @@ from __future__ import annotations
 import json
 import re
 
-FERRAMENTAS = ["horas", "data", "abrir_app", "pesquisar_web", "pesquisar_youtube",
-               "cotacao", "clima", "wikipedia", "conversa"]
+FERRAMENTAS = ["horas", "data", "abrir_app", "pesquisar_web", "pesquisar_youtube", "spotify",
+               "cotacao", "clima", "wikipedia", "conta", "datas", "timer", "midia", "conversa"]
+ACOES = ["aumentar", "diminuir", "definir", "mudo", "pausar", "tocar", "proxima", "anterior", "cancelar"]
 MOEDAS_COD = ["USD", "EUR", "GBP", "BTC", "JPY", "ARS"]
 
 ESQUEMA = {
@@ -23,6 +24,9 @@ ESQUEMA = {
         "cidade": {"type": "string"},
         "moedas": {"type": "array", "items": {"type": "string", "enum": MOEDAS_COD}},
         "valor": {"type": "number"},
+        "expressao": {"type": "string"},
+        "minutos": {"type": "number"},
+        "acao": {"type": "string", "enum": ACOES},
     },
     "required": ["ferramenta"],
 }
@@ -34,18 +38,26 @@ Ferramentas:
 - data: dia de hoje
 - abrir_app (termo): abrir programa ou site, como calculadora, bloco de notas, explorador, navegador, youtube
 - pesquisar_web (termo): pesquisar no Google ou no navegador
-- pesquisar_youtube (termo): tocar ou procurar música ou vídeo
+- pesquisar_youtube (termo): procurar vídeo, ou música quando falar YouTube
+- spotify (termo): tocar música, artista ou playlist no Spotify. termo = o que tocar
 - cotacao (moedas, valor): preço de moeda em reais ou conversão de um valor. Códigos: USD dólar, EUR euro, GBP libra, BTC bitcoin, JPY iene, ARS peso argentino
 - clima (cidade): tempo, chuva, frio, calor, temperatura. Sem cidade dita, deixe cidade vazia
 - wikipedia (termo): quem é ou foi uma pessoa, o que é algo, história de um lugar. termo = só o assunto
-- conversa: todo o resto (piada, conselho, opinião, conta, papo)
+- conta (expressao): cálculo com números, como "15*12", "20% de 350", "raiz de 81"
+- datas (termo): dias até uma data, dia da semana de uma data, feriados
+- timer (minutos, termo, acao): avisar depois de um tempo. termo = do que lembrar. acao "cancelar" para parar
+- midia (acao, valor): volume (aumentar, diminuir, definir com valor 0-100, mudo) e música (pausar, tocar, proxima, anterior)
+- conversa: todo o resto (piada, conselho, opinião, papo)
 O texto vem do reconhecimento de voz e pode ter erros, como "dola" no lugar de "dólar".
 Exemplos:
 "tá quanto a libra" -> {"ferramenta":"cotacao","moedas":["GBP"]}
 "converte 30 euros pra real" -> {"ferramenta":"cotacao","moedas":["EUR"],"valor":30}
 "faz frio amanhã em Curitiba" -> {"ferramenta":"clima","cidade":"Curitiba"}
 "abre o bloco de notas" -> {"ferramenta":"abrir_app","termo":"bloco de notas"}
-"bota uma música do Queen" -> {"ferramenta":"pesquisar_youtube","termo":"Queen"}
+"bota Queen no Spotify" -> {"ferramenta":"spotify","termo":"Queen"}
+"quanto é 8 vezes 7" -> {"ferramenta":"conta","expressao":"8*7"}
+"me lembra de tirar o bolo em 40 minutos" -> {"ferramenta":"timer","minutos":40,"termo":"tirar o bolo"}
+"abaixa um pouco o som" -> {"ferramenta":"midia","acao":"diminuir"}
 "quem foi Pelé" -> {"ferramenta":"wikipedia","termo":"Pelé"}
 "me dá uma ideia de presente" -> {"ferramenta":"conversa"}"""
 
@@ -60,7 +72,12 @@ def ler_json(texto: str) -> dict | None:
     if not isinstance(d, dict) or d.get("ferramenta") not in FERRAMENTAS:
         return None
     d["moedas"] = [x for x in d.get("moedas") or [] if x in MOEDAS_COD]
-    for chave in ("termo", "cidade"):
+    d["acao"] = d.get("acao") if d.get("acao") in ACOES else ""
+    try:
+        d["minutos"] = float(d["minutos"]) if d.get("minutos") not in (None, "", 0) else None
+    except (TypeError, ValueError):
+        d["minutos"] = None
+    for chave in ("termo", "cidade", "expressao"):
         d[chave] = str(d.get(chave) or "").strip()
     try:
         d["valor"] = float(d["valor"]) if d.get("valor") not in (None, "", 0) else None
@@ -91,10 +108,26 @@ def e_hora_ou_data(c: str) -> str | None:
 
 def rotear_regras(c: str) -> dict:
     """c = comando normalizado (minúsculas, sem acentos)."""
-    r = {"termo": "", "cidade": "", "moedas": [], "valor": None}
-    hd = e_hora_ou_data(c) or ("data" if c.startswith("que dia") else None)
+    r = {"termo": "", "cidade": "", "moedas": [], "valor": None, "expressao": "", "minutos": None, "acao": ""}
+    hd = e_hora_ou_data(c) or ("data" if c.startswith("que dia") and not re.search(r"\bcai\b|\d", c) else None)
     if hd:
         return {**r, "ferramenta": hd}
+    if "spotify" in c and not c.startswith(("abre ", "abra ", "abrir ", "abri ")) or (c.startswith(("toca ", "toque ", "coloca ", "bota ")) and "youtube" not in c):
+        return {**r, "ferramenta": "spotify",
+                "termo": re.sub(r"^(?:toca|toque|coloca|bota|poe)\s+(?:a |o |uma |um )?(?:musica |playlist )?(?:d[eoa]s? )?|\s*no spotify$", "", c).strip()}
+    if re.search(r"\b(volume|som)\b", c) or c in ("pausa", "pausar", "proxima musica", "musica anterior"):
+        acao = ("mudo" if re.search(r"mud|silencio", c) else "aumentar" if re.search(r"aument|sobe|mais alto", c)
+                else "diminuir" if re.search(r"diminu|abaix|baix", c) else "pausar" if "paus" in c
+                else "proxima" if "proxima" in c else "anterior" if "anterior" in c else "definir")
+        m = re.search(r"(\d+)", c)
+        return {**r, "ferramenta": "midia", "acao": acao, "valor": float(m.group(1)) if m else None}
+    if re.search(r"\b(timer|me avisa|me lembra|cronometro)\b", c):
+        from .acoes import minutos_no_texto
+        return {**r, "ferramenta": "timer", "minutos": minutos_no_texto(c), "acao": "cancelar" if "cancel" in c else ""}
+    if re.search(r"\d", c) and re.search(r"\b(vezes|mais|menos|dividido|elevado|raiz|por cento)\b|[+*/%]", c):
+        return {**r, "ferramenta": "conta", "expressao": c}
+    if re.search(r"\b(quantos dias|dia da semana|que dia cai|natal|ano novo|feriado)\b", c):
+        return {**r, "ferramenta": "datas", "termo": c}
     if c.startswith(("abre ", "abra ", "abrir ", "abri ")):
         return {**r, "ferramenta": "abrir_app", "termo": re.sub(r"^\w+ (?:o |a )?", "", c)}
     if c.startswith(("pesquisa ", "pesquise ", "procura ", "procure ")) and re.search(r"\bno (google|navegador)\b", c):

@@ -220,6 +220,7 @@
  {
   "frase": "toca uma música do Legião Urbana",
   "aceitas": [
+   "spotify",
    "pesquisar_youtube"
   ],
   "checar": {
@@ -311,7 +312,7 @@
  {
   "frase": "quanto é 15 vezes 12",
   "aceitas": [
-   "conversa"
+   "conta"
   ],
   "checar": {}
  },
@@ -341,6 +342,127 @@
   "frase": "obrigado Jarvis",
   "aceitas": [
    "conversa"
+  ],
+  "checar": {}
+ },
+ {
+  "frase": "coloca a playlist de treino no spotify",
+  "aceitas": [
+   "spotify"
+  ],
+  "checar": {
+   "termo": "treino"
+  }
+ },
+ {
+  "frase": "toca Coldplay",
+  "aceitas": [
+   "spotify",
+   "pesquisar_youtube"
+  ],
+  "checar": {
+   "termo": "coldplay"
+  }
+ },
+ {
+  "frase": "abre o spotify",
+  "aceitas": [
+   "abrir_app",
+   "spotify"
+  ],
+  "checar": {}
+ },
+ {
+  "frase": "abre o whatsapp",
+  "aceitas": [
+   "abrir_app"
+  ],
+  "checar": {
+   "termo": "whatsapp"
+  }
+ },
+ {
+  "frase": "aumenta o volume",
+  "aceitas": [
+   "midia"
+  ],
+  "checar": {
+   "acao": "aumentar"
+  }
+ },
+ {
+  "frase": "deixa o volume em 30",
+  "aceitas": [
+   "midia"
+  ],
+  "checar": {
+   "acao": "definir",
+   "valor": 30
+  }
+ },
+ {
+  "frase": "pausa a música",
+  "aceitas": [
+   "midia"
+  ],
+  "checar": {
+   "acao": "pausar"
+  }
+ },
+ {
+  "frase": "pula essa música",
+  "aceitas": [
+   "midia"
+  ],
+  "checar": {
+   "acao": "proxima"
+  }
+ },
+ {
+  "frase": "me avisa em 10 minutos",
+  "aceitas": [
+   "timer"
+  ],
+  "checar": {
+   "minutos": 10
+  }
+ },
+ {
+  "frase": "põe um timer de meia hora pra lasanha",
+  "aceitas": [
+   "timer"
+  ],
+  "checar": {
+   "minutos": 30
+  }
+ },
+ {
+  "frase": "cancela o timer",
+  "aceitas": [
+   "timer"
+  ],
+  "checar": {
+   "acao": "cancelar"
+  }
+ },
+ {
+  "frase": "quanto é 20 por cento de 350",
+  "aceitas": [
+   "conta"
+  ],
+  "checar": {}
+ },
+ {
+  "frase": "quantos dias faltam para o natal",
+  "aceitas": [
+   "datas"
+  ],
+  "checar": {}
+ },
+ {
+  "frase": "que dia da semana cai 7 de setembro",
+  "aceitas": [
+   "datas"
   ],
   "checar": {}
  }

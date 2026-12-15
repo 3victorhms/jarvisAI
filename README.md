@@ -11,6 +11,10 @@
 >
 > **Hardware ideal:** 16 GB de RAM ou mais, com placa de vídeo (GPU) ou um Mac com Apple Silicon.
 >
+> **O que ele já faz:** cotação e conversão de moedas, clima, Wikipédia, contas, datas e
+> feriados, timers, volume e mídia, abrir apps (inclusive Spotify, WhatsApp, VS Code) e
+> procurar músicas ou abrir playlists salvas no Spotify.
+>
 > O projeto será retomado no futuro. Os próximos passos estão em [docs/PLANO.md](docs/PLANO.md).
 
 Fica escondido ouvindo o microfone. Quando você diz **“Ei Jarvis”**, **“Bom dia Jarvis”**, “Oi Jarvis”, “Boa noite Jarvis”…

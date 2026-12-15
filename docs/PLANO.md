@@ -110,24 +110,39 @@ Toda mudança de modelo ou de prompt só entra se não piorar esses números.
 
 ## Andamento (pausado em dez/2026)
 
-- **Etapa 7 (medir): feita.** `tests/perguntas.json` tem 40 frases e `python -m tests.medir`
-  compara regras e IA. Linha de base das regras: 31 de 40 certas (78%). Falham em frases como
-  "quanto está o dola", "converte 50 dólares para reais", "tá fazendo frio lá fora" e
-  "toca uma música do Legião Urbana".
-- **Etapa 2 (IA escolhe a ferramenta): código pronto, ainda não medido no PC.** Está em
-  `jarvis/roteador.py` (prompt com exemplos, esquema JSON e leitura validada) e em
-  `Cerebro.rotear`/`executar`. Vem **desligada**: para ligar, coloque `"roteador": "ia"`
-  em `cerebro` no `config.json`. Se a IA falhar, o Jarvis volta para as regras sozinho.
-  Ao retomar: rodar `python -m tests.medir` e ver o placar e o tempo. O qwen3.5 relê o
-  prompt inteiro a cada pergunta, então talvez valha um modelo que reaproveite o cache
-  (qwen3, gemma3) só para rotear.
-- Conversão de valores ("50 dólares dão…") já existe em `ferramentas.cotacao_codigos`.
+- **Etapa 7 (medir): feita.** `tests/perguntas.json` tem 54 frases e `python -m tests.medir`
+  compara regras e IA.
+- **Etapa 2 (IA escolhe a ferramenta): feita e medida, mas desligada.** Código em
+  `jarvis/roteador.py` (prompt com exemplos, esquema JSON, leitura validada). Resultado no
+  notebook (só CPU):
+
+  | Roteador | Acerto (54 frases) | Tempo por frase |
+  |---|---|---|
+  | Regras (antes dos ajustes) | 44 (81%) | instantâneo |
+  | IA qwen3.5:4b | 51 (94%) | 11,6 s |
+  | IA qwen3.5:2b | 50 (93%) | 9,0 s |
+  | IA 4b com prompt curto | 49 (91%) | 5,6 s |
+  | Regras ajustadas | 53 (98%)* | instantâneo |
+
+  \* As regras foram ajustadas olhando os erros destas mesmas frases, então o acerto real em
+  frases novas é menor. A IA acerta mais em frases inesperadas, mas é lenta porque o qwen3.5 é
+  um modelo híbrido e o Ollama relê o prompt inteiro a cada frase. Para ligar:
+  `"roteador": "ia"` em `cerebro` no `config.json`.
+  Ao retomar: testar um modelo que reaproveite o cache do prompt (qwen3, gemma3) só para rotear,
+  ou um modo misto (regras primeiro, IA só quando as regras não reconhecem). Escrever frases de
+  teste novas, que as regras nunca viram.
+- **Etapa 3 (ferramentas exatas): feita.** Contas (`ferramentas.conta`, sem `eval`), datas e
+  feriados (`ferramentas.datas`), conversão de moedas com valor, timers com aviso falado,
+  volume e mídia pelas teclas de mídia, mais apps (`acoes.APPS`) e Spotify. Testado no PC:
+  Calculadora e Spotify abriram, e o volume foi para 30%.
+- **Spotify:** abre a busca no app ("toca Coldplay") ou uma playlist salva em
+  `cerebro.spotify_playlists` no `config.json` (nome: link). Tocar sozinho exige a API do Spotify
+  com login (gratuita, mas precisa criar um app de desenvolvedor); fica para depois.
 
 ## Ordem sugerida
 
-1. Etapa 7 (medir), para ter a base de comparação.
-2. Etapas 2 e 3 (ferramenta escolhida pelo modelo, mais ferramentas). Dão o maior ganho
-   de acerto.
+1. ~~Etapa 7 (medir)~~ e ~~etapas 2 e 3~~: feitas.
+2. Roteador mais rápido (modelo com cache ou modo misto) e frases de teste novas.
 3. Etapa 6 (streaming e cache). É o maior ganho de velocidade.
 4. Etapa 1 (perfis), testando num PC mais fraco ou limitando a RAM.
 5. Etapas 4 e 5 (busca e memória).

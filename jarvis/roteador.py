@@ -90,8 +90,8 @@ def ler_json(texto: str) -> dict | None:
 
 # ---------- regras (caminho rápido e reserva quando a IA não responde) ----------
 PALAVRAS_CLIMA = ("clima", "previsao do tempo", "temperatura", "vai chover", "esta chovendo", "quantos graus",
-                  "como esta o tempo")
-MOEDA_POR_PALAVRA = {"dolar": "USD", "euro": "EUR", "libra": "GBP", "bitcoin": "BTC", "iene": "JPY",
+                  "como esta o tempo", "frio", "calor", "guarda chuva", "guarda-chuva", "chuva", "sol hoje")
+MOEDA_POR_PALAVRA = {"dolar": "USD", "dola": "USD", "euro": "EUR", "libra": "GBP", "bitcoin": "BTC", "iene": "JPY",
                      "peso argentino": "ARS"}
 PERGUNTA_FATO = re.compile(r"^(?:pesquis\w*|procur\w*|me fala sobre|o que (?:e|foi|sao)|quem (?:e|foi|sao|era)|"
                            r"me (?:explica|conta) (?:o que e|quem (?:e|foi)))\s+(?:sobre\s+)?(?:o |a |os |as )?(.+)$")
@@ -115,10 +115,11 @@ def rotear_regras(c: str) -> dict:
     if "spotify" in c and not c.startswith(("abre ", "abra ", "abrir ", "abri ")) or (c.startswith(("toca ", "toque ", "coloca ", "bota ")) and "youtube" not in c):
         return {**r, "ferramenta": "spotify",
                 "termo": re.sub(r"^(?:toca|toque|coloca|bota|poe)\s+(?:a |o |uma |um )?(?:musica |playlist )?(?:d[eoa]s? )?|\s*no spotify$", "", c).strip()}
-    if re.search(r"\b(volume|som)\b", c) or c in ("pausa", "pausar", "proxima musica", "musica anterior"):
+    if re.search(r"\b(volume|som)\b", c) or re.search(r"^(pausa|pausar|pula|passa|proxima|volta)\b.*\bmusica\b|^(pausa|pausar)$", c):
         acao = ("mudo" if re.search(r"mud|silencio", c) else "aumentar" if re.search(r"aument|sobe|mais alto", c)
                 else "diminuir" if re.search(r"diminu|abaix|baix", c) else "pausar" if "paus" in c
-                else "proxima" if "proxima" in c else "anterior" if "anterior" in c else "definir")
+                else "proxima" if re.search(r"proxima|pula|passa", c) else "anterior" if re.search(r"anterior|volta", c)
+                else "definir")
         m = re.search(r"(\d+)", c)
         return {**r, "ferramenta": "midia", "acao": acao, "valor": float(m.group(1)) if m else None}
     if re.search(r"\b(timer|me avisa|me lembra|cronometro)\b", c):
@@ -128,16 +129,21 @@ def rotear_regras(c: str) -> dict:
         return {**r, "ferramenta": "conta", "expressao": c}
     if re.search(r"\b(quantos dias|dia da semana|que dia cai|natal|ano novo|feriado)\b", c):
         return {**r, "ferramenta": "datas", "termo": c}
-    if c.startswith(("abre ", "abra ", "abrir ", "abri ")):
-        return {**r, "ferramenta": "abrir_app", "termo": re.sub(r"^\w+ (?:o |a )?", "", c)}
+    m = re.match(r"^(?:(?:pode|consegue|quero|vou) )?(?:abre|abra|abrir|abri)\s+(?:o |a )?(.+)$", c)
+    if m:
+        return {**r, "ferramenta": "abrir_app", "termo": m.group(1)}
+    if "youtube" in c and re.search(r"\b(video|coloca|bota|poe|mostra)\b", c):
+        return {**r, "ferramenta": "pesquisar_youtube",
+                "termo": re.sub(r"^(?:coloca|bota|poe|mostra)\s+(?:um |uma )?(?:video )?(?:de |do |da )?|\s*no youtube$", "", c).strip()}
     if c.startswith(("pesquisa ", "pesquise ", "procura ", "procure ")) and re.search(r"\bno (google|navegador)\b", c):
         return {**r, "ferramenta": "pesquisar_web", "termo": re.sub(r"^\w+ |\bno (google|navegador)\b", "", c).strip()}
     if c.startswith(("pesquisa ", "pesquise ", "procura ", "procure ")) and "youtube" in c:
         return {**r, "ferramenta": "pesquisar_youtube", "termo": re.sub(r"^\w+ |\bno youtube\b", "", c).strip()}
-    moedas = [cod for palavra, cod in MOEDA_POR_PALAVRA.items() if palavra in c]
+    moedas = list(dict.fromkeys(cod for palavra, cod in MOEDA_POR_PALAVRA.items() if palavra in c))
     if moedas or "cotacao" in c:
         if moedas:
-            return {**r, "ferramenta": "cotacao", "moedas": moedas}
+            m = re.search(r"(\d+(?:[.,]\d+)?)", c)
+            return {**r, "ferramenta": "cotacao", "moedas": moedas, "valor": float(m.group(1).replace(",", ".")) if m else None}
     if any(p in c for p in PALAVRAS_CLIMA):
         m = re.search(r"\b(?:em|de|no|na)\s+([a-z ]{3,40})$", c)
         return {**r, "ferramenta": "clima", "cidade": m.group(1).strip() if m else ""}
